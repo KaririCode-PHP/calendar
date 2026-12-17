@@ -170,7 +170,7 @@ final readonly class Plan
             return $frequency < $own ? [$start] : [];
         }
 
-        $sorted = array_values(array_unique($values));
+        $sorted = array_unique($values);
         sort($sorted);
 
         if ($frequency !== $own) {
@@ -178,7 +178,7 @@ final readonly class Plan
         }
 
         $step = self::gcd($interval, $base);
-        $reachable = array_values(array_filter($sorted, static fn(int $value): bool => ((($value - $start) % $step) + $step) % $step === 0));
+        $reachable = array_values(array_filter($sorted, static fn(int $value): bool => ($value - $start) % $step === 0));
 
         return $reachable === [] ? null : $reachable;
     }
@@ -207,6 +207,9 @@ final readonly class Plan
     }
 
     /**
+     * The product of hours, minutes and seconds, each ascending, is
+     * ascending.
+     *
      * @param list<int> $hours
      * @param list<int> $minutes
      * @param list<int> $seconds
@@ -225,8 +228,6 @@ final readonly class Plan
             }
         }
 
-        sort($times);
-
         return $times;
     }
 
@@ -240,7 +241,8 @@ final readonly class Plan
         return array_fill_keys($values, true);
     }
 
-    private static function gcd(int $first, int $second): int
+    /** The greatest common divisor of two positive integers. */
+    public static function gcd(int $first, int $second): int
     {
         while ($second !== 0) {
             [$first, $second] = [$second, $first % $second];

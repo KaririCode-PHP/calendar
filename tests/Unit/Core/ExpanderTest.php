@@ -52,6 +52,22 @@ final class ExpanderTest extends TestCase
     }
 
     #[Test]
+    public function theOverridesOfEachRecurringEventSetAsideItsOwnInstances(): void
+    {
+        $calendar = new Calendar(events: [
+            new Event(uid: 'a', start: Moment::parse('20261221T090000Z'), rule: RecurrenceRule::parse('FREQ=DAILY;COUNT=3')),
+            new Event(uid: 'a', start: Moment::parse('20261222T150000Z'), recurrenceId: Moment::parse('20261222T090000Z')),
+            new Event(uid: 'b', start: Moment::parse('20261221T100000Z'), rule: RecurrenceRule::parse('FREQ=DAILY;COUNT=3')),
+            new Event(uid: 'b', start: Moment::parse('20261223T160000Z'), recurrenceId: Moment::parse('20261223T100000Z')),
+        ]);
+
+        self::assertSame(
+            ['21 09:00 a', '21 10:00 b', '22 10:00 b', '22 15:00 a', '23 09:00 a', '23 16:00 b'],
+            array_map(static fn(Occurrence $occurrence): string => $occurrence->start->format('d H:i ') . $occurrence->event->uid, (new Expander())->occurrences($calendar, Ics::window('2026-12-21', '2026-12-24'))),
+        );
+    }
+
+    #[Test]
     public function anOverrideMovedOutOfTheWindowTakesItsInstanceWithIt(): void
     {
         $weekly = new Event(uid: 'sync', start: Ics::at('2026-11-02 09:00'), rule: RecurrenceRule::parse('FREQ=WEEKLY'));
@@ -183,6 +199,8 @@ final class ExpanderTest extends TestCase
         self::assertSame(3, $days('20261209'));
         self::assertSame(3, $days('20261209T235959Z'), 'a time bounds the dates of an all-day event');
         self::assertSame(1, $days('20261201'), 'DTSTART stays even past UNTIL');
+        $tokyo = new Event(uid: 'c', start: Moment::parse('20261207'), rule: RecurrenceRule::parse('FREQ=DAILY;UNTIL=20261209T235959Z'));
+        self::assertCount(3, (new Expander())->expand($tokyo, $window, TimeZone::named('Asia/Tokyo')), 'the dates themselves, wherever they are read');
     }
 
     #[Test]
@@ -198,6 +216,108 @@ final class ExpanderTest extends TestCase
         self::assertCount(1, (new Expander())->expand($long, Period::between(1797901200, 1797901200)), 'and the instance it falls inside');
         self::assertCount(0, (new Expander())->expand($long, Period::between(1797904800, 1797904800)), 'the end is outside');
         self::assertCount(0, (new Expander())->expand($instant, Period::between(1797897601, 1797897601)));
+    }
+
+    #[Test]
+    public function aLongInstanceThatStartedBeforeTheWindowIsInIt(): void
+    {
+        $event = new Event(uid: 'a', start: Moment::parse('20261201T090000Z'), end: Moment::parse('20261204T090000Z'), rule: RecurrenceRule::parse('FREQ=DAILY'));
+
+        self::assertSame(['2026-12-18 ', '2026-12-19 ', '2026-12-20 ', '2026-12-21 '], self::starts((new Expander())->expand($event, Ics::window('2026-12-21', '2026-12-22')), 'Y-m-d'), 'three days long: from the 18th on');
+    }
+
+    #[Test]
+    public function theWalkStartsEarlyEnoughForInstancesThatCrossAChangeOfOffset(): void
+    {
+        $event = new Event(uid: 'a', start: Ics::at('2026-03-08 00:00'), end: Ics::at('2026-03-08 03:00'), rule: RecurrenceRule::parse('FREQ=MINUTELY;INTERVAL=15'));
+
+        self::assertSame(
+            ['00:45', '01:00', '01:15', '01:30', '01:45', '03:00', '03:15', '03:30', '03:45'],
+            array_map(static fn(Occurrence $occurrence): string => $occurrence->start->format('H:i'), (new Expander())->expand($event, Ics::window('2026-03-08 07:30', '2026-03-08 08:00'))),
+            'two hours each: from 00:45 EST, an hour more on the wall clock than in time',
+        );
+    }
+
+    #[Test]
+    public function anRdateInAnOverlapKeepsItsOwnInstantAndLength(): void
+    {
+        $event = new Event(uid: 'a', start: Ics::at('2026-10-31 01:30'), end: Ics::at('2026-10-31 02:30'), additions: [Moment::parse('20261101T063000Z')]);
+        $occurrences = (new Expander())->expand($event, Ics::window('2026-11-01 05:00', '2026-11-01 08:00'));
+
+        self::assertCount(1, $occurrences);
+        self::assertSame(['2026-11-01T06:30:00+00:00', 3600], [$occurrences[0]->start->setTimezone(new \DateTimeZone('UTC'))->format(DATE_ATOM), $occurrences[0]->period()->seconds()], 'the second 01:30 of New York, for an hour');
+    }
+
+    #[Test]
+    public function aTimedExdateTakesOutItsInstanceAloneAndADateTheWholeDay(): void
+    {
+        $event = new Event(uid: 'a', start: Moment::parse('20261221T090000Z'), rule: RecurrenceRule::parse('FREQ=DAILY;BYHOUR=9,17;COUNT=6'), exclusions: [Moment::parse('20261221T090000Z'), Moment::parse('20261223')]);
+
+        self::assertSame(['21 17:00 ', '22 09:00 ', '22 17:00 '], self::starts((new Expander())->expand($event, Ics::window('2026-12-21', '2026-12-25')), 'd H:i'));
+    }
+
+    #[Test]
+    public function rdatesComeInOrderOfTheirInstantsWhateverTheirOrderOrZone(): void
+    {
+        $unsorted = new Event(uid: 'a', start: Moment::parse('20261201T090000Z'), additions: [Moment::parse('20270301T090000Z'), Moment::parse('20261221T090000Z')]);
+        $york = new Event(uid: 'b', start: Ics::at('2026-12-21 09:00'), additions: [Moment::parse('20261221T130000Z')]);
+        $tokyo = new Event(uid: 'c', start: Ics::at('2026-12-22 09:00', 'Asia/Tokyo'), additions: [Moment::parse('20261221T233000Z')]);
+
+        self::assertCount(1, (new Expander())->expand($unsorted, Ics::window('2026-12-21', '2026-12-22')), 'an RDATE past the window given first');
+        self::assertCount(1, (new Expander())->expand($york, Ics::window('2026-12-21 12:00', '2026-12-21 13:30')), '08:00 in New York comes before DTSTART at 09:00');
+        self::assertCount(1, (new Expander())->expand($tokyo, Ics::window('2026-12-21 23:00', '2026-12-21 23:45')), '08:30 in Tokyo comes before DTSTART at 09:00');
+
+        foreach (['America/New_York', 'Asia/Tokyo'] as $zone) {
+            $pair = new Event(uid: 'd', start: Ics::at('2026-12-01 09:00', $zone), additions: [Moment::parse('20261221T140000Z'), Moment::parse('20261221T130000Z')]);
+            self::assertCount(1, (new Expander())->expand($pair, Ics::window('2026-12-21 12:30', '2026-12-21 13:30')), 'two RDATEs an hour apart, the later first, on ' . $zone);
+        }
+    }
+
+    #[Test]
+    public function anRdateOnAnInstanceOfTheRuleIsThatInstance(): void
+    {
+        $event = new Event(uid: 'a', start: Ics::at('2026-12-21 09:00'), rule: RecurrenceRule::parse('FREQ=DAILY;COUNT=2'), additions: [Moment::parse('20261222T140000Z')]);
+        $occurrences = (new Expander())->expand($event, Ics::window('2026-12-21', '2026-12-24'));
+
+        self::assertCount(2, $occurrences);
+        self::assertSame('20261222T090000', $occurrences[1]->recurrenceId?->format(), 'the recurrence id the rule gives');
+    }
+
+    #[Test]
+    public function theWindowLeavesOutWhatEndsWhereItStartsAndStartsWhereItEnds(): void
+    {
+        $daily = new Event(uid: 'a', start: Moment::parse('20261221T090000Z'), rule: RecurrenceRule::parse('FREQ=DAILY;COUNT=5'));
+        $long = new Event(uid: 'long', start: Moment::parse('20261221T220000Z'), duration: Duration::parse('PT4H'), rule: RecurrenceRule::parse('FREQ=DAILY'));
+        $master = new Event(uid: 'm', start: Moment::parse('20261221T090000Z'), rule: RecurrenceRule::parse('FREQ=DAILY;COUNT=3'));
+        $window = Ics::window('2026-12-21', '2026-12-23 12:00');
+        $override = static fn(?Duration $duration): Calendar => new Calendar(events: [$master, new Event(uid: 'm', start: Moment::parse('20261223T120000Z'), duration: $duration, recurrenceId: Moment::parse('20261222T090000Z'))]);
+
+        self::assertSame(['23 09:00 '], self::starts((new Expander())->expand($daily, Ics::window('2026-12-23', '2026-12-24')), 'd H:i'), 'COUNT walks from DTSTART; what comes before the window stays out');
+        self::assertCount(0, (new Expander())->expand($long, Ics::window('2026-12-22 02:00', '2026-12-22 03:00')), 'an instance that ends where the window starts');
+        self::assertCount(1, (new Expander())->expand($long, Period::between(1797976800, 1797976800)), 'a window of no length at the start of an instance');
+        self::assertSame(['21 09:00 ', '23 09:00 '], self::starts((new Expander())->occurrences($override(null), $window), 'd H:i'), 'an override of no length at the end of the window');
+        self::assertSame(['21 09:00 ', '23 09:00 '], self::starts((new Expander())->occurrences($override(Duration::parse('PT1H')), $window), 'd H:i'), 'an override that starts at the end of the window');
+    }
+
+    #[Test]
+    public function overridesCountTowardsTheLimitOfOccurrences(): void
+    {
+        $calendar = new Calendar(events: [
+            new Event(uid: 'm', start: Moment::parse('20261221T090000Z'), rule: RecurrenceRule::parse('FREQ=DAILY;COUNT=2')),
+            new Event(uid: 'm', start: Moment::parse('20261222T150000Z'), recurrenceId: Moment::parse('20261222T090000Z')),
+        ]);
+
+        self::assertCount(2, (new Expander(new CalendarLimits(maxOccurrences: 2)))->occurrences($calendar, Ics::window('2026-12-21', '2026-12-23')));
+        $this->expectException(ExpansionLimitException::class);
+        (new Expander(new CalendarLimits(maxOccurrences: 1)))->occurrences($calendar, Ics::window('2026-12-21', '2026-12-23'));
+    }
+
+    #[Test]
+    public function aWalkStopsAtTheEndOfTheWindow(): void
+    {
+        $minutes = new Event(uid: 'a', start: Moment::parse('20261221T000000Z'), rule: RecurrenceRule::parse('FREQ=MINUTELY'));
+
+        self::assertCount(60, (new Expander(new CalendarLimits(maxSteps: 1982)))->expand($minutes, Ics::window('2026-12-21 10:00', '2026-12-21 11:00')), '661 minutes from DTSTART, three steps each, less the last move');
     }
 
     #[Test]

@@ -46,7 +46,7 @@ final readonly class ZoneWriter
     public static function lines(TimeZone $zone, int $firstYear, int $lastYear): array
     {
         $from = Civil::days(year: $firstYear, month: 1, day: 1) * Civil::DAY;
-        $transitions = $zone->transitions($from, Civil::days(year: min(9999, $lastYear + self::YEARS_AFTER), month: 12, day: 31) * Civil::DAY);
+        $transitions = $zone->transitions($from, Civil::days(year: min(9999, $lastYear + self::YEARS_AFTER) + 1, month: 1, day: 1) * Civil::DAY);
         $observances = $transitions === [] ? [self::fixed($zone, $from)] : self::observances($transitions);
 
         return ['BEGIN:VTIMEZONE', 'TZID:' . Text::escape($zone->id), ...array_merge(...$observances), 'END:VTIMEZONE'];
@@ -98,11 +98,12 @@ final readonly class ZoneWriter
         return Moment::local($wall, TimeZone::floating())->format();
     }
 
+    /** UTC-OFFSET text (RFC 5545 §3.3.14): ±HHMM, with SS when the seconds are not zero; never -0000. */
     private static function offset(int $seconds): string
     {
         $magnitude = abs($seconds);
-        $text = sprintf('%s%02d%02d', $seconds < 0 ? '-' : '+', intdiv($magnitude, 3600), intdiv($magnitude % 3600, 60));
+        $rest = gmdate('s', $magnitude);
 
-        return $magnitude % 60 === 0 ? $text : sprintf('%s%02d', $text, $magnitude % 60);
+        return ($seconds < 0 ? '-' : '+') . gmdate('Hi', $magnitude) . ($rest === '00' ? '' : $rest);
     }
 }

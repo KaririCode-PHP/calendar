@@ -166,12 +166,7 @@ final readonly class RecurrenceRule
 
     private function checkDays(): void
     {
-        $ordinal = false;
-
-        foreach ($this->byDay as $day) {
-            $ordinal = $ordinal || self::hasOrdinal($day);
-        }
-
+        $ordinal = array_filter($this->byDay, self::hasOrdinal(...)) !== [];
         $period = $this->frequency === Frequency::Monthly || ($this->frequency === Frequency::Yearly && $this->byWeekNo === []);
 
         if ($ordinal && !$period) {
@@ -227,7 +222,7 @@ final readonly class RecurrenceRule
         $parts = [];
 
         foreach (explode(';', str_starts_with($text, 'RRULE:') ? substr($text, 6) : $text) as $index => $part) {
-            $pair = explode('=', $part, 2);
+            $pair = explode('=', $part);
 
             if ($part === '' || count($pair) !== 2 || $pair[1] === '') {
                 throw InvalidValueException::invalidRule('rule part ' . ($index + 1) . ' is not NAME=VALUE');

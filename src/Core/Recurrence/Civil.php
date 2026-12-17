@@ -15,7 +15,8 @@ namespace KaririCode\Calendar\Core\Recurrence;
  * A "wall" timestamp is the local time of day read as if it were UTC: it
  * has no time zone and never skips or repeats an hour.
  *
- * Preconditions: years from 1 to 9999.
+ * Preconditions: years from 1 to 9999, which keeps every era of the
+ * algorithms at zero or above.
  *
  * Thread-safety: stateless.
  *
@@ -38,7 +39,7 @@ final readonly class Civil
     public static function days(int $year, int $month, int $day): int
     {
         $year -= $month <= 2 ? 1 : 0;
-        $era = intdiv($year >= 0 ? $year : $year - 399, 400);
+        $era = intdiv($year, 400);
         $yearOfEra = $year - $era * 400;
         $dayOfYear = intdiv(153 * ($month + ($month > 2 ? -3 : 9)) + 2, 5) + $day - 1;
         $dayOfEra = $yearOfEra * 365 + intdiv($yearOfEra, 4) - intdiv($yearOfEra, 100) + $dayOfYear;
@@ -54,7 +55,7 @@ final readonly class Civil
     public static function date(int $days): array
     {
         $days += 719468;
-        $era = intdiv($days >= 0 ? $days : $days - 146096, 146097);
+        $era = intdiv($days, 146097);
         $dayOfEra = $days - $era * 146097;
         $yearOfEra = intdiv($dayOfEra - intdiv($dayOfEra, 1460) + intdiv($dayOfEra, 36524) - intdiv($dayOfEra, 146096), 365);
         $dayOfYear = $dayOfEra - (365 * $yearOfEra + intdiv($yearOfEra, 4) - intdiv($yearOfEra, 100));
@@ -78,7 +79,7 @@ final readonly class Civil
 
     public static function monthLength(int $year, int $month): int
     {
-        return $month === 2 ? (self::isLeap($year) ? 29 : 28) : [31, 0, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][$month - 1];
+        return [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][$month - 1] + ($month === 2 && self::isLeap($year) ? 1 : 0);
     }
 
     /** The day of a wall timestamp, as days since 1970-01-01. */

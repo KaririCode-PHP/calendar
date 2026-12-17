@@ -112,8 +112,9 @@ readonly (`SpecConformanceTest`).
    RDATE inside a gap are read on the offset before it; a wall time inside
    an overlap is its first instant (`ExpanderTest`).
 6. UNTIL bounds the instant for a time with a zone, the wall clock for a
-   floating time and the local date for a date; the instance on the bound
-   is the last (`ExpanderTest`).
+   floating time and the local date for a date; on an all-day event it
+   bounds the dates themselves, whatever zone they are read on; the
+   instance on the bound is the last (`ExpanderTest`).
 7. An instance MUST last the exact time from DTSTART to DTEND, or the days
    of DURATION on the wall clock plus its time; an all-day event without
    either lasts a day, a timed one no time (`ExpanderTest`).
@@ -152,7 +153,10 @@ readonly (`SpecConformanceTest`).
    (`IcsWriterTest`).
 3. Text MUST be escaped, parameters with `;`, `:` or `,` quoted, lines
    folded at 75 octets without splitting a UTF-8 character, and ended in
-   CRLF (`IcsWriterTest`).
+   CRLF (`IcsWriterTest`). What reaches the writer is UTF-8: an event's
+   UID, SUMMARY, DESCRIPTION and LOCATION, a calendar's PRODID and the TZID
+   of a defined zone MUST be refused when they are not (`EventTest`,
+   `TimeZoneTest`).
 4. What the writer emits, the reader MUST read back to the same
    occurrences (`IcsWriterTest`).
 

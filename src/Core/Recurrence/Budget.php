@@ -12,11 +12,11 @@ use KaririCode\Calendar\Exception\ExpansionLimitException;
 
 /**
  * Counts what an expansion spends, across every event it expands: the
- * steps of the walks (periods, days looked at, times produced) and the
- * occurrences returned. Past either limit the expansion stops with an
- * ExpansionLimitException, so a stream cannot make the expander loop for
- * as long as its rules allow (a SECONDLY rule over a decade, a rule no
- * day can satisfy).
+ * steps of the walks (days looked at, times produced, moves from one
+ * period to the next) and the occurrences returned. Past either limit
+ * the expansion stops with an ExpansionLimitException, so a stream cannot
+ * make the expander loop for as long as its rules allow (a SECONDLY rule
+ * over a decade, a rule no day can satisfy).
  *
  * Preconditions: positive limits.
  *

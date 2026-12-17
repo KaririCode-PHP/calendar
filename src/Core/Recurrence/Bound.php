@@ -14,9 +14,10 @@ use KaririCode\Calendar\ValueObject\TimeZone;
 /**
  * UNTIL takes the form of DTSTART: a date for a date, a floating time for
  * a floating time, and UTC for a time with a zone (RFC 5545 §3.3.10). A
- * stream that mixes the forms is read leniently: a date bounds the local
- * date of each instance, a floating time its wall clock, and a time with
- * a zone its instant. An instance on the bound is the last one.
+ * stream that mixes the forms is read leniently: on an all-day event, and
+ * for a floating UNTIL, the wall clock bounds the wall clock; a date bounds
+ * the local date of each instance; a time with a zone its instant. An
+ * instance on the bound is the last one. Without UNTIL, nothing is bound.
  *
  * Preconditions: none.
  *
@@ -35,8 +36,6 @@ use KaririCode\Calendar\ValueObject\TimeZone;
  */
 final readonly class Bound
 {
-    private const int NONE = 0;
-
     private const int DAY = 1;
 
     private const int WALL = 2;
@@ -52,10 +51,9 @@ final readonly class Bound
     public static function of(?Moment $until, Moment $start, TimeZone $clock): self
     {
         return match (true) {
-            $until === null => new self(kind: self::NONE, value: 0, lastWall: PHP_INT_MAX),
-            $start->isDate => new self(kind: self::WALL, value: $until->wall, lastWall: $until->wall),
-            $until->isDate => new self(kind: self::DAY, value: $until->day(), lastWall: ($until->day() + 1) * Civil::DAY - 1),
-            $until->isFloating() => new self(kind: self::WALL, value: $until->wall, lastWall: $until->wall),
+            $until === null => new self(kind: self::INSTANT, value: PHP_INT_MAX, lastWall: PHP_INT_MAX),
+            $start->isDate || ($until->isFloating() && !$until->isDate) => new self(kind: self::WALL, value: $until->wall, lastWall: $until->wall),
+            $until->isDate => new self(kind: self::DAY, value: $until->day(), lastWall: ($until->day() + 1) * Civil::DAY),
             default => new self(kind: self::INSTANT, value: $until->timestamp(), lastWall: $clock->wall($until->timestamp()) + Civil::DAY),
         };
     }
@@ -63,7 +61,6 @@ final readonly class Bound
     public function admits(int $wall, int $instant): bool
     {
         return match ($this->kind) {
-            self::NONE => true,
             self::DAY => Civil::dayOf($wall) <= $this->value,
             self::WALL => $wall <= $this->value,
             default => $instant <= $this->value,

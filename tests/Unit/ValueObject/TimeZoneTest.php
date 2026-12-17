@@ -68,6 +68,17 @@ final class TimeZoneTest extends TestCase
     }
 
     #[Test]
+    public function aWallTimeLessThanADayAfterAChangeTakesTheNewOffset(): void
+    {
+        $zone = TimeZone::named('America/New_York');
+        $spring = self::SPRING - 18000 + 10 * 3600;
+        $autumn = self::AUTUMN - 14400 + 10 * 3600;
+
+        self::assertSame([self::SPRING + 9 * 3600, self::SPRING + 9 * 3600], [$zone->instant($spring), $zone->lenientInstant($spring)], '2026-03-08 12:00 EDT');
+        self::assertSame([self::AUTUMN + 11 * 3600, self::AUTUMN + 11 * 3600], [$zone->instant($autumn), $zone->lenientInstant($autumn)], '2026-11-01 12:00 EST');
+    }
+
+    #[Test]
     public function utcFloatingAndFixedZonesMapWallTimesOneToOne(): void
     {
         $fixed = TimeZone::fixed(-10800);
@@ -84,6 +95,7 @@ final class TimeZoneTest extends TestCase
         self::assertSame(100, TimeZone::utc()->instant(100));
         self::assertSame(100, TimeZone::floating()->lenientInstant(100));
         self::assertSame('UTC+05:30:15', TimeZone::fixed(19815)->id);
+        self::assertSame(['UTC+00:00', 'UTC-00:00:01', 'UTC+00:59'], [TimeZone::fixed(0)->id, TimeZone::fixed(-1)->id, TimeZone::fixed(3540)->id]);
         self::assertSame([], $fixed->transitions(0, 10_000_000));
     }
 
@@ -125,8 +137,26 @@ final class TimeZoneTest extends TestCase
             }
         }
 
+        try {
+            TimeZone::defined("Bad\xFF", 0, []);
+            self::fail('a TZID that is not UTF-8');
+        } catch (InvalidValueException $error) {
+            self::assertStringContainsString('"Bad?"', $error->getMessage());
+        }
+
+        self::assertSame(-86399, TimeZone::defined('Edge', 86399, [[0, -86399]])->offsetAt(0), 'a day less a second either way');
         $this->expectException(InvalidValueException::class);
         TimeZone::defined('Bad', -90_000, []);
+    }
+
+    #[Test]
+    public function changesOneSecondApartAreEachATransition(): void
+    {
+        $zone = TimeZone::defined('Twice', 0, [[100, 3600], [101, 0]]);
+
+        self::assertSame([[100, 0, 3600], [101, 3600, 0]], $zone->transitions(0, 200));
+        self::assertSame([[101, 3600, 0]], $zone->transitions(101, 200), 'the offset before the window is the one of its first second');
+        self::assertSame([], $zone->transitions(102, 200));
     }
 
     #[Test]

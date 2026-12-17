@@ -48,25 +48,22 @@ final readonly class Text
         return preg_match('/[;:,]/', $encoded) === 1 ? '"' . $encoded . '"' : $encoded;
     }
 
-    /** A content line folded into lines of at most 75 octets, joined by CRLF and a space. */
+    /**
+     * A content line folded into lines of at most 75 octets, joined by
+     * CRLF and a space, never inside a UTF-8 character: the values that
+     * reach a line are UTF-8, so each piece holds at least a character.
+     */
     public static function fold(string $line): string
     {
         $parts = [];
-        [$offset, $length, $limit] = [0, strlen($line), self::OCTETS];
+        [$offset, $limit] = [0, self::OCTETS];
 
-        while ($length - $offset > $limit) {
-            $cut = $offset + $limit;
-
-            while ($cut > $offset + 1 && (ord($line[$cut]) & 0xC0) === 0x80) {
-                --$cut;
-            }
-
-            $parts[] = substr($line, $offset, $cut - $offset);
-            [$offset, $limit] = [$cut, self::OCTETS - 1];
+        while (strlen($line) - $offset > $limit) {
+            $part = mb_strcut($line, $offset, $limit, 'UTF-8');
+            $parts[] = $part;
+            [$offset, $limit] = [$offset + strlen($part), self::OCTETS - 1];
         }
 
-        $parts[] = substr($line, $offset);
-
-        return implode("\r\n ", $parts);
+        return implode("\r\n ", [...$parts, substr($line, $offset)]);
     }
 }

@@ -42,20 +42,17 @@ final readonly class Calendar
         public array $events = [],
         public string $productId = self::PRODUCT_ID,
     ) {
-        if ($productId === '' || preg_match('/[\x00-\x1F\x7F]/', $productId) === 1) {
-            throw InvalidValueException::invalidEvent('PRODID is text without control characters');
+        if ($productId === '' || preg_match('/[\x00-\x1F\x7F]/u', $productId) !== 0) {
+            throw InvalidValueException::invalidEvent('PRODID is UTF-8 text without control characters');
         }
 
-        $seen = [];
+        $keys = array_map(self::key(...), $events);
+        $repeated = array_key_first(array_diff_key($keys, array_unique($keys)));
 
-        foreach ($events as $event) {
-            $key = self::key($event);
+        if ($repeated !== null) {
+            $event = $events[$repeated];
 
-            if (isset($seen[$key])) {
-                throw InvalidValueException::invalidEvent('two events share the UID ' . $event->uid . ($event->isOverride() ? ' and the recurrence id' : ''));
-            }
-
-            $seen[$key] = true;
+            throw InvalidValueException::invalidEvent('two events share the UID ' . $event->uid . ($event->isOverride() ? ' and the recurrence id' : ''));
         }
     }
 

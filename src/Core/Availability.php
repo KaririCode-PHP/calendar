@@ -118,7 +118,7 @@ final readonly class Availability
         $found = [];
 
         foreach ($busy as $occurrence) {
-            $open = array_values(array_filter($open, static fn(Occurrence $earlier): bool => $earlier->end > $occurrence->start));
+            $open = array_filter($open, static fn(Occurrence $earlier): bool => $earlier->end > $occurrence->start);
 
             foreach ($open as $earlier) {
                 $found[] = new Conflict(first: $earlier, second: $occurrence, overlap: new Period($occurrence->start, min($earlier->end, $occurrence->end)));

@@ -86,7 +86,7 @@ final readonly class Walker
                 }
             }
 
-            [$current, $work] = $this->stepper->next($current, $filtered) ?? [null, 0];
+            [$current, $work] = $this->stepper->next($current, $filtered);
             $budget->spend($work);
         }
     }
@@ -96,32 +96,25 @@ final readonly class Walker
     {
         $first = Cursor::at($startWall);
 
-        if ($targetWall <= $startWall) {
-            return $first;
-        }
-
         return match ($this->plan->frequency) {
             Plan::YEARLY => $this->nearYear($first, $targetWall),
             Plan::MONTHLY => $this->nearMonth($first, $targetWall),
             Plan::WEEKLY => $this->nearWeek($first, Civil::dayOf($targetWall)),
-            Plan::DAILY => $first->on($first->day + $this->steps(Civil::dayOf($targetWall) - $first->day), 0),
+            Plan::DAILY => $first->onDay($first->day + $this->steps(Civil::dayOf($targetWall) - $first->day)),
             default => $this->nearTime($startWall, $targetWall),
         };
     }
 
-    /** Where a period begins: a lower bound of the times it holds. */
+    /** The midnight that starts the period's first day: a lower bound of the times it holds. */
     private function begins(Cursor $cursor): int
     {
-        $secondOfDay = $cursor->hour * 3600 + $cursor->minute * 60 + $cursor->second;
-
-        return match ($this->plan->frequency) {
-            Plan::YEARLY => Civil::days(year: $cursor->year, month: 1, day: 1) * Civil::DAY,
-            Plan::MONTHLY => Civil::days(year: $cursor->year, month: $cursor->month, day: 1) * Civil::DAY,
-            Plan::WEEKLY, Plan::DAILY => $cursor->day * Civil::DAY,
-            Plan::HOURLY => $cursor->day * Civil::DAY + $cursor->hour * 3600,
-            Plan::MINUTELY => $cursor->day * Civil::DAY + $cursor->hour * 3600 + $cursor->minute * 60,
-            default => $cursor->day * Civil::DAY + $secondOfDay,
+        $day = match ($this->plan->frequency) {
+            Plan::YEARLY => Civil::days(year: $cursor->year, month: 1, day: 1),
+            Plan::MONTHLY => Civil::days(year: $cursor->year, month: $cursor->month, day: 1),
+            default => $cursor->day,
         };
+
+        return $day * Civil::DAY;
     }
 
     /**
@@ -132,9 +125,7 @@ final readonly class Walker
     private function period(Cursor $cursor): array
     {
         $times = $this->times($cursor);
-        $direct = $this->direct->of($cursor->year, $this->plan->frequency === Plan::MONTHLY ? $cursor->month : null);
-        $days = $direct ?? $this->days($cursor);
-        $matched = $direct ?? array_values(array_filter($days, $this->matcher->matches(...)));
+        [$matched, $looked] = $this->matched($cursor);
         $walls = [];
 
         foreach ($matched as $day) {
@@ -147,7 +138,27 @@ final readonly class Walker
             $walls = $this->positions($walls);
         }
 
-        return [$walls, count($matched) !== count($days), count($days) + count($walls)];
+        return [$walls, count($matched) !== $looked, $looked + count($walls)];
+    }
+
+    /**
+     * The days of the period that pass the day parts, computed when the
+     * rule allows it and tested one by one otherwise, and how many days
+     * were looked at.
+     *
+     * @return array{array<int>, int}
+     */
+    private function matched(Cursor $cursor): array
+    {
+        $direct = $this->direct->of($cursor->year, $this->plan->frequency === Plan::MONTHLY ? $cursor->month : null);
+
+        if ($direct !== null) {
+            return [$direct, count($direct)];
+        }
+
+        $days = $this->days($cursor);
+
+        return [array_filter($days, $this->matcher->matches(...)), count($days)];
     }
 
     /**
@@ -233,11 +244,11 @@ final readonly class Walker
             $index = $position > 0 ? $position - 1 : $count + $position;
 
             if ($index >= 0 && $index < $count) {
-                $picked[$walls[$index]] = true;
+                $picked[] = $walls[$index];
             }
         }
 
-        $chosen = array_keys($picked);
+        $chosen = array_unique($picked);
         sort($chosen);
 
         return $chosen;
@@ -245,18 +256,15 @@ final readonly class Walker
 
     private function nearYear(Cursor $first, int $targetWall): Cursor
     {
-        $year = $first->year + $this->steps(Civil::parts($targetWall)[0] - $first->year);
-
-        return new Cursor(year: $year, month: $first->month, day: 0, hour: 0, minute: 0, second: 0);
+        return $first->inYear($first->year + $this->steps(Civil::parts($targetWall)[0] - $first->year));
     }
 
     private function nearMonth(Cursor $first, int $targetWall): Cursor
     {
         [$year, $month] = Civil::parts($targetWall);
         $index = $first->year * 12 + $first->month - 1;
-        $index += $this->steps($year * 12 + $month - 1 - $index);
 
-        return new Cursor(year: intdiv($index, 12), month: $index % 12 + 1, day: 0, hour: 0, minute: 0, second: 0);
+        return $first->inMonth($index + $this->steps($year * 12 + $month - 1 - $index));
     }
 
     private function nearWeek(Cursor $first, int $targetDay): Cursor
@@ -268,18 +276,15 @@ final readonly class Walker
             return $first;
         }
 
-        return $first->on($weekStart + intdiv($targetDay - $weekStart, $span) * $span, 0);
+        return $first->onDay($weekStart + intdiv($targetDay - $weekStart, $span) * $span);
     }
 
-    /** HOURLY, MINUTELY and SECONDLY: the lattice in units of an hour, a minute or a second. */
+    /** HOURLY, MINUTELY and SECONDLY: DTSTART plus a multiple of the interval, in hours, minutes or seconds. */
     private function nearTime(int $startWall, int $targetWall): Cursor
     {
         $unit = [Plan::HOURLY => 3600, Plan::MINUTELY => 60][$this->plan->frequency] ?? 1;
-        $base = self::floorDiv($startWall, $unit);
-        $index = $base + $this->steps(self::floorDiv($targetWall, $unit) - $base);
-        $wall = $index * $unit + ($startWall - $base * $unit);
 
-        return Cursor::at($wall);
+        return Cursor::at($startWall + $this->steps(intdiv($targetWall - $startWall, $unit)) * $unit);
     }
 
     /** The largest multiple of the interval that does not pass a distance. */
@@ -314,10 +319,5 @@ final readonly class Walker
     private static function span(int $first, int $count): array
     {
         return range($first, $first + $count - 1);
-    }
-
-    private static function floorDiv(int $value, int $unit): int
-    {
-        return intdiv($value - ((($value % $unit) + $unit) % $unit), $unit);
     }
 }

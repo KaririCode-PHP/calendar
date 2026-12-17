@@ -38,42 +38,31 @@ final readonly class Stepper
     public function __construct(private Plan $plan) {}
 
     /**
-     * The next cursor and the work it took; null past the year 9999 or
-     * when no time of the day can be reached again.
+     * The next cursor, null past the year 9999 or when no time of the day
+     * can be reached again, and the work it took, which the walk pays in
+     * either case.
      *
-     * @return ?array{Cursor, int}
+     * @return array{?Cursor, int}
      */
-    public function next(Cursor $cursor, bool $filtered): ?array
+    public function next(Cursor $cursor, bool $filtered): array
     {
         [$next, $work] = match ($this->plan->frequency) {
-            Plan::YEARLY => [$this->years($cursor), 1],
-            Plan::MONTHLY => [$this->months($cursor), 1],
-            Plan::WEEKLY => [$cursor->on($cursor->day - $this->sinceWeekStart($cursor->day) + 7 * $this->plan->interval, 0), 1],
-            Plan::DAILY => [$cursor->on($cursor->day + $this->plan->interval, 0), 1],
+            Plan::YEARLY => [$cursor->inYear($cursor->year + $this->plan->interval), 1],
+            Plan::MONTHLY => [$cursor->inMonth($cursor->year * 12 + $cursor->month - 1 + $this->plan->interval), 1],
+            Plan::WEEKLY => [$cursor->onDay($cursor->day - $this->sinceWeekStart($cursor->day) + 7 * $this->plan->interval), 1],
+            Plan::DAILY => [$cursor->onDay($cursor->day + $this->plan->interval), 1],
             Plan::HOURLY => $this->hours($cursor, $filtered),
             Plan::MINUTELY => $this->minutes($cursor, $filtered),
             default => $this->seconds($cursor, $filtered),
         };
 
-        return $next === null || $next->year > 9999 || $next->day > self::LAST_DAY ? null : [$next, $work];
+        return [$next === null || $next->year > 9999 || $next->day > self::LAST_DAY ? null : $next, $work];
     }
 
     /** Days from the WKST day on or before $day. */
     public function sinceWeekStart(int $day): int
     {
-        return (((Civil::weekday($day) - $this->plan->weekStart) % 7) + 7) % 7;
-    }
-
-    private function years(Cursor $cursor): Cursor
-    {
-        return new Cursor(year: $cursor->year + $this->plan->interval, month: $cursor->month, day: 0, hour: 0, minute: 0, second: 0);
-    }
-
-    private function months(Cursor $cursor): Cursor
-    {
-        $index = $cursor->year * 12 + $cursor->month - 1 + $this->plan->interval;
-
-        return new Cursor(year: intdiv($index, 12), month: $index % 12 + 1, day: 0, hour: 0, minute: 0, second: 0);
+        return (Civil::weekday($day) - $this->plan->weekStart + 7) % 7;
     }
 
     /**
@@ -85,7 +74,7 @@ final readonly class Stepper
         $hour = $cursor->hour + ($filtered ? intdiv(23 - $cursor->hour, $interval) * $interval : 0);
         [$days, $hour, $work] = $this->advance(value: $hour, values: $this->plan->hours, base: 24);
 
-        return [$cursor->on($cursor->day + $days, $hour * 3600 + $cursor->minute * 60 + $cursor->second), $work];
+        return [$cursor->moved(day: $cursor->day + $days, hour: $hour, minute: $cursor->minute, second: $cursor->second), $work];
     }
 
     /**
@@ -96,7 +85,7 @@ final readonly class Stepper
         $interval = $this->plan->interval;
         $minute = $cursor->minute + ($filtered ? intdiv(1439 - ($cursor->hour * 60 + $cursor->minute), $interval) * $interval : 0);
         [$day, $hour, $work] = [$cursor->day, $cursor->hour, 0];
-        $tries = intdiv(1440, self::gcd($interval, 1440));
+        $tries = intdiv(1440, Plan::gcd($interval, 1440));
 
         for ($try = 0; $try < $tries; ++$try) {
             [$hours, $minute, $steps] = $this->advance(value: $minute, values: $this->plan->minutes, base: 60);
@@ -104,8 +93,8 @@ final readonly class Stepper
             $day += intdiv($hour + $hours, 24);
             $hour = ($hour + $hours) % 24;
 
-            if ($this->fits(hour: $hour, minute: -1, second: -1)) {
-                return [$cursor->on($day, $hour * 3600 + $minute * 60 + $cursor->second), $work];
+            if ($this->inHours($hour)) {
+                return [$cursor->moved(day: $day, hour: $hour, minute: $minute, second: $cursor->second), $work];
             }
         }
 
@@ -121,7 +110,7 @@ final readonly class Stepper
         $secondOfDay = $cursor->hour * 3600 + $cursor->minute * 60 + $cursor->second;
         $second = $cursor->second + ($filtered ? intdiv(86399 - $secondOfDay, $interval) * $interval : 0);
         [$day, $minuteOfDay, $work] = [$cursor->day, $cursor->hour * 60 + $cursor->minute, 0];
-        $tries = intdiv(86400, self::gcd($interval, 86400));
+        $tries = intdiv(86400, Plan::gcd($interval, 86400));
 
         for ($try = 0; $try < $tries; ++$try) {
             [$minutes, $second, $steps] = $this->advance(value: $second, values: $this->plan->seconds, base: 60);
@@ -129,8 +118,10 @@ final readonly class Stepper
             $day += intdiv($minuteOfDay + $minutes, 1440);
             $minuteOfDay = ($minuteOfDay + $minutes) % 1440;
 
-            if ($this->fits(hour: intdiv($minuteOfDay, 60), minute: $minuteOfDay % 60, second: $second)) {
-                return [$cursor->on($day, $minuteOfDay * 60 + $second), $work];
+            [$hour, $minute] = [intdiv($minuteOfDay, 60), $minuteOfDay % 60];
+
+            if ($this->inHours($hour) && self::in($minute, $this->plan->minutes)) {
+                return [$cursor->moved(day: $day, hour: $hour, minute: $minute, second: $second), $work];
             }
         }
 
@@ -172,22 +163,18 @@ final readonly class Stepper
         return [$carry, $value, min($step, $base)];
     }
 
-    /** True when a time of day passes BYHOUR, BYMINUTE and BYSECOND; -1 skips a part. */
-    private function fits(int $hour, int $minute, int $second): bool
+    private function inHours(int $hour): bool
     {
-        $plan = $this->plan;
-
-        return ($plan->hours === [] || in_array(needle: $hour, haystack: $plan->hours, strict: true))
-            && ($minute < 0 || $plan->minutes === [] || in_array(needle: $minute, haystack: $plan->minutes, strict: true))
-            && ($second < 0 || $plan->seconds === [] || in_array(needle: $second, haystack: $plan->seconds, strict: true));
+        return self::in($hour, $this->plan->hours);
     }
 
-    private static function gcd(int $first, int $second): int
+    /**
+     * True when a value is among those the rule names, or the rule names none.
+     *
+     * @param list<int> $values
+     */
+    private static function in(int $value, array $values): bool
     {
-        while ($second !== 0) {
-            [$first, $second] = [$second, $first % $second];
-        }
-
-        return $first;
+        return $values === [] || in_array(needle: $value, haystack: $values, strict: true);
     }
 }

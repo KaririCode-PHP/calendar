@@ -92,13 +92,13 @@ final readonly class Moment
             throw InvalidValueException::invalidPeriod('"' . $text . '" is neither DATE nor DATE-TIME text (RFC 5545 §3.3.4, §3.3.5)');
         }
 
-        $date = self::date(year: (int) $parts[1], month: (int) $parts[2], day: (int) $parts[3]);
+        [, $year, $month, $day, $hour, $minute, $second] = array_map(intval(...), $parts);
+        $date = self::date(year: $year, month: $month, day: $day);
 
-        if ($parts[4] === null) {
+        if (strlen($text) === 8) {
             return $date;
         }
 
-        [$hour, $minute, $second] = [(int) $parts[4], (int) $parts[5], (int) $parts[6]];
 
         if ($hour > 23 || $minute > 59 || $second > 59) {
             throw InvalidValueException::invalidPeriod('"' . $text . '" is not a time of day');

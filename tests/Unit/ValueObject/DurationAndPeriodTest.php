@@ -42,6 +42,8 @@ final class DurationAndPeriodTest extends TestCase
         yield 'all parts' => ['P1DT2H3M4S', 1, 7384, 'P1DT2H3M4S'];
         yield 'minutes only' => ['PT90M', 0, 5400, 'PT1H30M'];
         yield 'seconds only' => ['PT45S', 0, 45, 'PT45S'];
+        yield 'a second short of an hour' => ['PT3599S', 0, 3599, 'PT59M59S'];
+        yield 'an hour of seconds' => ['PT3600S', 0, 3600, 'PT1H'];
         yield 'hour and second' => ['PT1H5S', 0, 3605, 'PT1H5S'];
         yield 'a sign' => ['+P1D', 1, 0, 'P1D'];
         yield 'lowercase' => ['pt15m', 0, 900, 'PT15M'];
@@ -83,6 +85,7 @@ final class DurationAndPeriodTest extends TestCase
         self::assertFalse((new Duration(days: 1))->isZero());
         self::assertSame('P999998D', (new Duration(days: 999_998))->format());
         self::assertSame('P142857W', (new Duration(days: 999_999))->format());
+        self::assertSame('PT277777H46M39S', (new Duration(seconds: 999_999_999))->format(), 'the most seconds');
 
         foreach ([[-1, 0], [0, -1], [1_000_000, 0], [0, 1_000_000_000]] as [$days, $seconds]) {
             try {
@@ -108,6 +111,9 @@ final class DurationAndPeriodTest extends TestCase
         self::assertFalse($nine->isEmpty());
         self::assertTrue($instant->isEmpty());
         self::assertFalse($nine->overlaps($ten), 'touching is not overlapping');
+        self::assertFalse($ten->overlaps($nine), 'either way');
+        self::assertTrue($nine->overlaps(Period::between(33000, 33000)), 'an instant inside');
+        self::assertTrue(Period::between(33000, 33000)->overlaps($nine));
         self::assertTrue($nine->overlaps(Period::between(35999, 36001)));
         self::assertTrue($ten->overlaps($instant), 'an instant at the start lies inside');
         self::assertTrue($instant->overlaps($ten));

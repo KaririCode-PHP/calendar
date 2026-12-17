@@ -125,6 +125,37 @@ final class IcsWriterTest extends TestCase
         self::assertSame(['TZOFFSETFROM:-0400', 'TZOFFSETTO:-0500', 'END:STANDARD', 'END:VTIMEZONE'], array_slice($lines, -4));
         self::assertSame(['BEGIN:VTIMEZONE', 'TZID:UTC+05:30:15', 'BEGIN:STANDARD', 'DTSTART:20260101T000000', 'TZOFFSETFROM:+053015', 'TZOFFSETTO:+053015', 'END:STANDARD', 'END:VTIMEZONE'], ZoneWriter::lines(TimeZone::fixed(19815), 2026, 2027));
         self::assertSame('TZOFFSETFROM:-0230', ZoneWriter::lines(TimeZone::fixed(-9000), 9999, 9999)[4], 'the last year of the calendar');
+        self::assertSame(['DTSTART:20260329T010000', 'TZOFFSETFROM:+0000', 'TZOFFSETTO:+0100'], [ZoneWriter::lines(TimeZone::named('Europe/London'), 2026, 2026)[3], ...array_slice(ZoneWriter::lines(TimeZone::named('Europe/London'), 2026, 2026), 5, 2)], 'UTC itself is +0000, never -0000');
+    }
+
+    #[Test]
+    public function aZoneIsWrittenUpToTheLastSecondOfItsLastYear(): void
+    {
+        $at = static fn(int $year, int $month, int $day, int $seconds): int => (int) gmmktime(0, 0, $seconds, $month, $day, $year);
+        $edge = TimeZone::defined('Edge', 0, [[$at(2036, 12, 31, 43200), 3600], [$at(2037, 1, 1, 3600), 0]]);
+        $far = TimeZone::defined('Far', 0, [[$at(9999, 6, 1, 0), 3600], [$at(9999, 6, 1, 0) + 366 * 86400, 0]]);
+
+        self::assertSame(['BEGIN:VTIMEZONE', 'TZID:Edge', 'BEGIN:DAYLIGHT', 'DTSTART:20361231T120000', 'TZOFFSETFROM:+0000', 'TZOFFSETTO:+0100', 'END:DAYLIGHT', 'END:VTIMEZONE'], ZoneWriter::lines($edge, 2026, 2026), 'the 31st of December of the tenth year, not the 1st of January after');
+        self::assertSame(['BEGIN:VTIMEZONE', 'TZID:Far', 'BEGIN:DAYLIGHT', 'DTSTART:99990601T000000', 'TZOFFSETFROM:+0000', 'TZOFFSETTO:+0100', 'END:DAYLIGHT', 'END:VTIMEZONE'], ZoneWriter::lines($far, 9995, 9995), 'and never past 9999');
+    }
+
+    #[Test]
+    public function eachZoneIsWrittenOnceForEveryYearItsMomentsTouch(): void
+    {
+        [$york, $chicago, $sao] = [TimeZone::named('America/New_York'), TimeZone::named('America/Chicago'), TimeZone::named('America/Sao_Paulo')];
+        $calendar = new Calendar(events: [
+            new Event(uid: 'york', start: Moment::parse('20261221T090000', $york), additions: [Moment::parse('20400110T090000', $york)], exclusions: [Moment::parse('20300110T090000', $york)]),
+            new Event(uid: 'chicago', start: Moment::parse('20400110T090000', $chicago), additions: [Moment::parse('20261221T090000', $chicago)], exclusions: [Moment::parse('20300110T090000', $chicago)]),
+            new Event(uid: 'utc', start: Moment::parse('20261221T090000Z'), additions: [Moment::parse('20261222T090000', $sao)]),
+        ]);
+        $written = str_replace("\r\n ", '', (new IcsWriter(new FixedClock()))->write($calendar));
+
+        foreach (['America/New_York', 'America/Chicago'] as $id) {
+            self::assertMatchesRegularExpression('#TZID:' . $id . '\r\nBEGIN:DAYLIGHT\r\nDTSTART:20260308T020000\r\nRDATE:[0-9T,]*,20500313T020000\r\n#', $written, $id . ' from the first year of its moments to ten years after the last, whatever their order');
+        }
+
+        self::assertStringContainsString("TZID:America/Sao_Paulo\r\nBEGIN:STANDARD\r\nDTSTART:20260101T000000\r\nTZOFFSETFROM:-0300\r\n", $written, 'a zone named only by an RDATE');
+        self::assertSame(3, substr_count($written, 'BEGIN:VTIMEZONE'));
     }
 
     #[Test]
@@ -175,6 +206,9 @@ final class IcsWriterTest extends TestCase
         self::assertSame('SUMMARY:x', Text::fold('SUMMARY:x'));
         self::assertSame(str_repeat('a', 75) . "\r\n " . str_repeat('a', 74) . "\r\n a", Text::fold(str_repeat('a', 150)));
         self::assertSame(str_repeat('a', 74) . "\r\n é", Text::fold(str_repeat('a', 74) . 'é'), 'a character of two octets moves to the next line');
+        self::assertSame(str_repeat('a', 75), Text::fold(str_repeat('a', 75)), 'a line of 75 octets stays whole');
+        self::assertSame(str_repeat('a', 75) . "\r\n " . str_repeat('b', 74), Text::fold(str_repeat('a', 75) . str_repeat('b', 74)));
+        self::assertSame(str_repeat('a', 73) . "\r\n 😀b", Text::fold(str_repeat('a', 73) . '😀b'), 'and one of four octets');
     }
 
     #[Test]
@@ -187,6 +221,7 @@ final class IcsWriterTest extends TestCase
         self::assertSame('"a;b"', Text::parameter('a;b'));
         self::assertSame('"a,b"', Text::parameter('a,b'));
         self::assertSame("^'quoted^' ^^ ^n", Text::parameter("\"quoted\" ^ \n\x01"));
+        self::assertSame('a^nb^nc', Text::parameter("a\r\nb\rc"), 'CRLF and CR are each a line break');
     }
 
     #[Test]

@@ -44,9 +44,12 @@ satisfies, and a naive expansion loops for as long as the rule allows.
   instead of at DTSTART, on the same lattice; with COUNT it starts at
   DTSTART, because the instances before the window count.
 - Every expansion has a budget (`CalendarLimits::$maxSteps`, 2 000 000 by
-  default): periods, days looked at, times produced; and returns at most
+  default): days looked at and times produced in each period, and each
+  move to the next period, one per interval for HOURLY, MINUTELY and
+  SECONDLY, a search that finds no time included; and returns at most
   `maxOccurrences` occurrences (10 000). Past either, it stops with an
-  `ExpansionLimitException` rather than truncating silently.
+  `ExpansionLimitException` rather than truncating silently
+  (`WalkerTest` pins the cost of each kind of walk).
 
 ## Consequences
 

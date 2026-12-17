@@ -36,3 +36,5 @@ free/busy.
 - The conformance suite of the Specification 4.6.0: types, docblocks,
   imports, records, named arguments, the project structure and the code
   block registry.
+
+[1.0.0]: https://github.com/KaririCode-PHP/calendar/releases/tag/v1.0.0

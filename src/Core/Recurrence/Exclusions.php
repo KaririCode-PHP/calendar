@@ -12,10 +12,10 @@ use KaririCode\Calendar\ValueObject\TimeZone;
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * Instances taken out of a recurrence set. A time with a zone takes out
- * the instance at that instant; a floating time the instance at that wall
- * clock; a date every instance that starts on that local date, which is
- * how an all-day exclusion reads on a timed event.
+ * Instances taken out of a recurrence set. A time takes out the instance
+ * at its instant, a floating one read on the event's clock; a date takes
+ * out every instance that starts on that local date, which is how an
+ * all-day exclusion reads on a timed event.
  *
  * Preconditions: none.
  *
@@ -34,13 +34,11 @@ use KaririCode\Calendar\ValueObject\TimeZone;
 final readonly class Exclusions
 {
     /**
-     * @param array<int, true> $instants
-     * @param array<int, true> $walls
-     * @param array<int, true> $days
+     * @param array<int, int> $instants keyed by instant
+     * @param array<int, int> $days keyed by day
      */
     private function __construct(
         private array $instants,
-        private array $walls,
         private array $days,
     ) {}
 
@@ -49,21 +47,17 @@ final readonly class Exclusions
      */
     public static function of(array $moments, TimeZone $clock): self
     {
-        $sets = [[], [], []];
+        $dates = array_filter($moments, static fn(Moment $moment): bool => $moment->isDate);
+        $times = array_filter($moments, static fn(Moment $moment): bool => !$moment->isDate);
 
-        foreach ($moments as $moment) {
-            match (true) {
-                $moment->isDate => $sets[2][$moment->day()] = true,
-                $moment->isFloating() => $sets[1][$moment->wall] = true,
-                default => $sets[0][$moment->timestamp($clock)] = true,
-            };
-        }
-
-        return new self(instants: $sets[0], walls: $sets[1], days: $sets[2]);
+        return new self(
+            instants: array_flip(array_map(static fn(Moment $moment): int => $moment->timestamp($clock), $times)),
+            days: array_flip(array_map(static fn(Moment $moment): int => $moment->day(), $dates)),
+        );
     }
 
     public function holds(int $wall, int $instant): bool
     {
-        return isset($this->instants[$instant]) || isset($this->walls[$wall]) || isset($this->days[Civil::dayOf($wall)]);
+        return isset($this->instants[$instant]) || isset($this->days[Civil::dayOf($wall)]);
     }
 }

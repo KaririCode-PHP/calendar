@@ -45,7 +45,7 @@ final readonly class LineReader
      */
     public function lines(string $stream): array
     {
-        [$lines, $current, $start] = [[], null, 0];
+        [$lines, $current] = [[], null];
 
         foreach ($this->physical($stream) as $index => $text) {
             if ($text === '') {
@@ -57,21 +57,21 @@ final readonly class LineReader
                     throw StreamRejectedException::malformedLine($index + 1, 'the stream starts with a folded line');
                 }
 
-                $current .= substr($text, 1);
+                $current = [$current[0], $current[1] . substr($text, 1)];
             } else {
                 if ($current !== null) {
-                    $lines[] = [$start, $current];
+                    $lines[] = $current;
                 }
 
-                [$current, $start] = [$text, $index + 1];
+                $current = [$index + 1, $text];
             }
 
-            if (strlen($current) > $this->limits->maxLineBytes) {
-                throw StreamRejectedException::lineTooLong($start, $this->limits->maxLineBytes);
+            if (strlen($current[1]) > $this->limits->maxLineBytes) {
+                throw StreamRejectedException::lineTooLong($current[0], $this->limits->maxLineBytes);
             }
         }
 
-        return $current === null ? $lines : [...$lines, [$start, $current]];
+        return $current === null ? $lines : [...$lines, $current];
     }
 
     /**

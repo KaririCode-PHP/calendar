@@ -86,10 +86,15 @@ final class EventTest extends TestCase
         $start = Moment::parse('20261221T090000Z');
         $date = Moment::parse('20261221');
 
-        yield 'an empty UID' => [static fn(): Event => new Event(uid: '', start: $start), 'the UID has 1 to 1024 characters and no control characters'];
-        yield 'a UID too long' => [static fn(): Event => new Event(uid: str_repeat('é', 1025), start: $start), 'the UID has 1 to 1024 characters and no control characters'];
-        yield 'a UID with a new line' => [static fn(): Event => new Event(uid: "a\nb", start: $start), 'the UID has 1 to 1024 characters and no control characters'];
-        yield 'a UID with DEL' => [static fn(): Event => new Event(uid: "a\x7F", start: $start), 'the UID has 1 to 1024 characters and no control characters'];
+        yield 'an empty UID' => [static fn(): Event => new Event(uid: '', start: $start), 'the UID is UTF-8 text of 1 to 1024 characters without control characters'];
+        yield 'a UID too long' => [static fn(): Event => new Event(uid: str_repeat('é', 1025), start: $start), 'the UID is UTF-8 text of 1 to 1024 characters without control characters'];
+        yield 'a UID with a new line' => [static fn(): Event => new Event(uid: "a\nb", start: $start), 'the UID is UTF-8 text of 1 to 1024 characters without control characters'];
+        yield 'a UID with DEL' => [static fn(): Event => new Event(uid: "a\x7F", start: $start), 'the UID is UTF-8 text of 1 to 1024 characters without control characters'];
+        yield 'a UID that is not UTF-8' => [static fn(): Event => new Event(uid: "a\xFF", start: $start), 'the UID is UTF-8 text of 1 to 1024 characters without control characters'];
+        yield 'a SUMMARY that is not UTF-8' => [static fn(): Event => new Event(uid: 'a', start: $start, summary: "caf\xC3"), 'SUMMARY, DESCRIPTION and LOCATION are UTF-8 text'];
+        yield 'a LOCATION that is not UTF-8' => [static fn(): Event => new Event(uid: 'a', start: $start, location: "\x80"), 'SUMMARY, DESCRIPTION and LOCATION are UTF-8 text'];
+        yield 'a DESCRIPTION that is not UTF-8' => [static fn(): Event => new Event(uid: 'a', start: $start, description: "\xE2\x82"), 'SUMMARY, DESCRIPTION and LOCATION are UTF-8 text'];
+        yield 'a character split between SUMMARY and DESCRIPTION' => [static fn(): Event => new Event(uid: 'a', start: $start, summary: "caf\xC3", description: "\xA9 au lait"), 'SUMMARY, DESCRIPTION and LOCATION are UTF-8 text'];
         yield 'a negative SEQUENCE' => [static fn(): Event => new Event(uid: 'a', start: $start, sequence: -1), 'SEQUENCE is not negative'];
         yield 'an end with a duration' => [static fn(): Event => new Event(uid: 'a', start: $start, end: $start, duration: new Duration(seconds: 60)), 'DTEND and DURATION exclude each other'];
         yield 'hours on an all-day event' => [static fn(): Event => new Event(uid: 'a', start: $date, duration: new Duration(days: 1, seconds: 60)), 'an all-day event lasts whole days'];
@@ -104,8 +109,9 @@ final class EventTest extends TestCase
         yield 'a timed EXDATE on an all-day event' => [static fn(): Event => new Event(uid: 'a', start: $date, exclusions: [$start]), 'an all-day event excludes dates, not times'];
         yield 'two events with one UID' => [static fn(): Calendar => new Calendar(events: [new Event(uid: 'a', start: $start), new Event(uid: 'a', start: $date)]), 'two events share the UID a'];
         yield 'two overrides of one instance' => [static fn(): Calendar => new Calendar(events: [new Event(uid: 'a', start: $start, recurrenceId: $start), new Event(uid: 'a', start: $date, recurrenceId: Ics::at('2026-12-21 04:00'))]), 'two events share the UID a and the recurrence id'];
-        yield 'an empty PRODID' => [static fn(): Calendar => new Calendar(productId: ''), 'PRODID is text without control characters'];
-        yield 'a PRODID with a new line' => [static fn(): Calendar => new Calendar(productId: "a\r\nb"), 'PRODID is text without control characters'];
+        yield 'an empty PRODID' => [static fn(): Calendar => new Calendar(productId: ''), 'PRODID is UTF-8 text without control characters'];
+        yield 'a PRODID with a new line' => [static fn(): Calendar => new Calendar(productId: "a\r\nb"), 'PRODID is UTF-8 text without control characters'];
+        yield 'a PRODID that is not UTF-8' => [static fn(): Calendar => new Calendar(productId: "-//\xC3(//EN"), 'PRODID is UTF-8 text without control characters'];
     }
 
     #[Test]
@@ -118,6 +124,31 @@ final class EventTest extends TestCase
         self::assertCount(1, (new Event(uid: 'a', start: $start, additions: [Moment::parse('20261222T090000')]))->additions, 'a floating RDATE on a zoned event');
         self::assertCount(1, (new Event(uid: 'a', start: $start, exclusions: [Moment::parse('20261222')]))->exclusions, 'a date excludes a day of a timed event');
         self::assertSame(1024, mb_strlen((new Event(uid: str_repeat('é', 1024), start: $start))->uid));
+        self::assertCount(1, (new Event(uid: 'a', start: $start, exclusions: [Moment::parse('20261222T090000Z')]))->exclusions, 'a time excludes an instance of a timed event');
+        self::assertSame(2, (new Event(uid: 'a', start: Moment::parse('20261221'), duration: new Duration(days: 2)))->duration?->days, 'whole days on an all-day event');
+        self::assertSame([0, 'Ação, café'], [(new Event(uid: 'a', start: $start))->sequence, (new Event(uid: 'a', start: $start, summary: 'Ação, café'))->summary], 'SEQUENCE starts at 0');
+    }
+
+    #[Test]
+    public function aCalendarTellsEventsApartByUidAndRecurrenceId(): void
+    {
+        $start = Moment::parse('20261221T090000');
+        $floating = Moment::parse('20261222T090000');
+        $utc = Moment::parse('20261222T090000Z');
+        $events = [
+            new Event(uid: 'a', start: $start),
+            new Event(uid: 'a', start: $floating, recurrenceId: $floating),
+            new Event(uid: 'a', start: $start, recurrenceId: Moment::parse('20261223T090000')),
+            new Event(uid: 'a', start: $utc, recurrenceId: $utc),
+            new Event(uid: 'a', start: $utc, recurrenceId: Moment::parse('20261223T090000Z')),
+            new Event(uid: 'aw' . $floating->wall, start: $start),
+            new Event(uid: 'at' . $utc->timestamp(), start: $start),
+        ];
+        $calendar = new Calendar(events: $events);
+        $extra = new Event(uid: 'b', start: $start);
+
+        self::assertSame($events, $calendar->events, 'one floating and one UTC id of the same digits, two of each kind, and UIDs that spell a key');
+        self::assertSame([...$events, $extra], $calendar->with(...['named' => $extra])->events, 'a list, whatever the keys of the events given');
     }
 
     #[Test]

@@ -46,16 +46,27 @@ final readonly class Cursor
         return new self(year: $year, month: $month, day: Civil::dayOf($wall), hour: $hour, minute: $minute, second: $second);
     }
 
-    /** The same position on another day and time of day. */
-    public function on(int $day, int $secondOfDay): self
+    /** The same position in another year. */
+    public function inYear(int $year): self
     {
-        return new self(
-            year: $this->year,
-            month: $this->month,
-            day: $day,
-            hour: intdiv($secondOfDay, 3600),
-            minute: intdiv($secondOfDay % 3600, 60),
-            second: $secondOfDay % 60,
-        );
+        return new self(year: $year, month: $this->month, day: $this->day, hour: $this->hour, minute: $this->minute, second: $this->second);
+    }
+
+    /** The same position in another month, counted as year × 12 + month - 1. */
+    public function inMonth(int $index): self
+    {
+        return new self(year: intdiv($index, 12), month: $index % 12 + 1, day: $this->day, hour: $this->hour, minute: $this->minute, second: $this->second);
+    }
+
+    /** The same time of day on another day. */
+    public function onDay(int $day): self
+    {
+        return new self(year: $this->year, month: $this->month, day: $day, hour: $this->hour, minute: $this->minute, second: $this->second);
+    }
+
+    /** Another day and hour, minute and second. */
+    public function moved(int $day, int $hour, int $minute, int $second): self
+    {
+        return new self(year: $this->year, month: $this->month, day: $day, hour: $hour, minute: $minute, second: $second);
     }
 }

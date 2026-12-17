@@ -85,7 +85,7 @@ final readonly class ZoneReader
             ...array_map(static fn(Moment $date): int => $date->isFloating() ? $date->wall : $date->timestamp() + $from, $dates),
         ];
 
-        return array_map(static fn(int $wall): array => [$wall - $from, $from, $to], array_values(array_unique($walls)));
+        return array_map(static fn(int $wall): array => [$wall - $from, $from, $to], $walls);
     }
 
     /**

@@ -107,6 +107,10 @@ final readonly class TimeZone
      */
     public static function defined(string $id, int $initialOffset, array $transitions): self
     {
+        if (!mb_check_encoding($id, 'UTF-8')) {
+            throw InvalidValueException::unknownTimeZone(mb_scrub($id, 'UTF-8'));
+        }
+
         $previous = PHP_INT_MIN;
 
         foreach ([[PHP_INT_MIN, $initialOffset], ...$transitions] as [$instant, $offset]) {
@@ -172,10 +176,6 @@ final readonly class TimeZone
     /** The instant of a wall time: the first of two in an overlap, null inside a gap. */
     public function instant(int $wall): ?int
     {
-        if ($this->kind < self::KIND_NAMED) {
-            return $wall - $this->offset;
-        }
-
         $valid = [];
 
         foreach ([$wall - $this->offsetAt($wall - self::DAY), $wall - $this->offsetAt($wall + self::DAY)] as $candidate) {
@@ -233,7 +233,7 @@ final readonly class TimeZone
     /**
      * Instants where the offset may change.
      *
-     * @return list<int>
+     * @return array<int>
      */
     private function changes(int $from, int $until): array
     {
@@ -249,7 +249,7 @@ final readonly class TimeZone
             $instants = array_column($this->transitions, 0);
         }
 
-        return array_values(array_filter($instants, static fn(int $instant): bool => $instant >= $from && $instant <= $until));
+        return array_filter($instants, static fn(int $instant): bool => $instant >= $from && $instant <= $until);
     }
 
     private function definedOffset(int $instant): int
@@ -288,8 +288,8 @@ final readonly class TimeZone
     private static function formatOffset(int $offset): string
     {
         $magnitude = abs($offset);
-        $text = sprintf('%s%02d:%02d', $offset < 0 ? '-' : '+', intdiv($magnitude, 3600), intdiv($magnitude % 3600, 60));
+        $rest = gmdate('s', $magnitude);
 
-        return $magnitude % 60 === 0 ? $text : sprintf('%s:%02d', $text, $magnitude % 60);
+        return ($offset < 0 ? '-' : '+') . gmdate('H:i', $magnitude) . ($rest === '00' ? '' : ':' . $rest);
     }
 }

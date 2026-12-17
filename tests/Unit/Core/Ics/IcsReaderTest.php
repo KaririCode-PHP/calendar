@@ -318,6 +318,87 @@ final class IcsReaderTest extends TestCase
         self::assertSame(-11188, (new IcsReader())->read($stream)->events[0]->start->zone->offsetAt(0));
     }
 
+    #[Test]
+    public function aVtimezoneCountsFromDtstartHoldsUntilToTheSecondAndReadsUtcRdatesOnTheOffsetBefore(): void
+    {
+        $stream = Ics::calendar(
+            'BEGIN:VTIMEZONE',
+            'TZID:Test/Rules',
+            'BEGIN:STANDARD',
+            'DTSTART:18831001T020000',
+            'TZOFFSETFROM:+0200',
+            'TZOFFSETTO:+0100',
+            'RDATE:18841001T020000,18851001T020000,18861001T020000',
+            'END:STANDARD',
+            'BEGIN:DAYLIGHT',
+            'DTSTART:18840401T020000',
+            'TZOFFSETFROM:+0100',
+            'TZOFFSETTO:+0200',
+            'RRULE:FREQ=YEARLY;BYMONTH=4;BYMONTHDAY=1;COUNT=3',
+            'END:DAYLIGHT',
+            'BEGIN:DAYLIGHT',
+            'DTSTART:20060402T020000',
+            'TZOFFSETFROM:+0100',
+            'TZOFFSETTO:+0200',
+            'RRULE:FREQ=YEARLY;BYMONTH=4;BYMONTHDAY=2;UNTIL=20070402T010000Z',
+            'RDATE:20090402T010000Z',
+            'END:DAYLIGHT',
+            'BEGIN:STANDARD',
+            'DTSTART:20061001T030000',
+            'TZOFFSETFROM:+0200',
+            'TZOFFSETTO:+0100',
+            'RRULE:FREQ=YEARLY;BYMONTH=10;BYMONTHDAY=1',
+            'END:STANDARD',
+            'END:VTIMEZONE',
+            Ics::event('DTSTART;TZID=Test/Rules:20261221T090000'),
+        );
+        $zone = (new IcsReader())->read($stream)->events[0]->start->zone;
+        $at = static fn(string $utc): int => $zone->offsetAt((new \DateTimeImmutable($utc))->getTimestamp());
+
+        self::assertSame(7200, $at('1883-06-01T00:00:00Z'), 'before the first start: the TZOFFSETFROM of the earliest observance');
+        self::assertSame(3600, $at('1883-10-01T00:00:00Z'));
+        self::assertSame(7200, $at('1885-06-01T00:00:00Z'), 'COUNT counts from DTSTART, before 1900 too');
+        self::assertSame(3600, $at('1887-06-01T00:00:00Z'), 'and stops at the third');
+        self::assertSame(7200, $at('2007-06-01T00:00:00Z'), 'an instance at UNTIL is the last');
+        self::assertSame(3600, $at('2008-06-01T00:00:00Z'));
+        self::assertSame([3600, 7200], [$at('2009-04-02T00:59:59Z'), $at('2009-04-02T01:00:00Z')], 'an RDATE in UTC is an instant');
+    }
+
+    #[Test]
+    public function aVtimezoneIsReadOnceHoweverManyTimesItIsNamed(): void
+    {
+        $zone = ['BEGIN:VTIMEZONE', 'TZID:Own/Zone', 'BEGIN:DAYLIGHT', 'DTSTART:19700308T020000', 'TZOFFSETFROM:-0500', 'TZOFFSETTO:-0400', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU', 'END:DAYLIGHT', 'BEGIN:STANDARD', 'DTSTART:19701101T020000', 'TZOFFSETFROM:-0400', 'TZOFFSETTO:-0500', 'RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU', 'END:STANDARD', 'END:VTIMEZONE'];
+        $event = static fn(string $uid): string => Ics::lines('BEGIN:VEVENT', 'UID:' . $uid, 'DTSTAMP:20261201T120000Z', 'DTSTART;TZID=Own/Zone:20261221T090000', 'DTEND;TZID=Own/Zone:20261221T100000', 'END:VEVENT');
+        $stream = Ics::calendar(...[...$zone, $event('a'), $event('b'), $event('c')]);
+
+        self::assertCount(3, (new IcsReader(new CalendarLimits(maxSteps: 1380)))->read($stream)->events, 'two observances, 230 years of three steps each: the steps of one reading');
+    }
+
+    #[Test]
+    public function aCountedObservanceStopsWalkingAtItsCount(): void
+    {
+        $stream = Ics::calendar('BEGIN:VTIMEZONE', 'TZID:Own/Count', 'BEGIN:DAYLIGHT', 'DTSTART:20070311T020000', 'TZOFFSETFROM:-0500', 'TZOFFSETTO:-0400', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU;COUNT=2', 'END:DAYLIGHT', 'BEGIN:STANDARD', 'DTSTART:20071104T020000', 'TZOFFSETFROM:-0400', 'TZOFFSETTO:-0500', 'RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU;COUNT=2', 'END:STANDARD', 'END:VTIMEZONE', Ics::event('DTSTART;TZID=Own/Count:20261221T090000'));
+
+        self::assertSame(-18000, (new IcsReader(new CalendarLimits(maxSteps: 16)))->read($stream)->events[0]->start->zone->offsetAt(1798200000), 'three years and two moves for each observance, not two centuries');
+    }
+
+    #[Test]
+    public function namesOfComponentsAndValueTypesAreReadWithoutRegardToCase(): void
+    {
+        $event = (new IcsReader())->read(Ics::lines('begin:vcalendar', 'VERSION:2.0', 'BEGIN:vEvent', 'UID:a', 'DTSTART;VALUE=date:20261221', 'end:vevent', 'End:VCalendar'))->events[0];
+
+        self::assertSame(['a', true, 0], [$event->uid, $event->start->isDate, $event->sequence], 'no SEQUENCE is 0');
+    }
+
+    #[Test]
+    public function aStreamAtEveryLimitIsRead(): void
+    {
+        $stream = Ics::calendar(Ics::event('DTSTART:20261221T090000Z', 'SUMMARY:' . str_repeat('a', 70), ' ' . str_repeat('b', 30)));
+        $limits = new CalendarLimits(maxBytes: strlen($stream), maxLineBytes: strlen('SUMMARY:') + 100, maxComponents: 2, maxDepth: 2);
+
+        self::assertSame(str_repeat('a', 70) . str_repeat('b', 30), (new IcsReader($limits))->read($stream)->events[0]->summary);
+    }
+
     private static function read(string $fixture): Calendar
     {
         return (new IcsReader())->read((string) file_get_contents(self::FIXTURES . $fixture));

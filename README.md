@@ -497,8 +497,8 @@ budget, and `CalendarConfigurationException` (Configuration) for a limit.
 | CAL_4920 | `InvalidRule` | a recurrence rule RFC 5545 forbids |
 | CAL_4921 | `ExpansionLimit` | past `maxSteps` or `maxOccurrences` |
 | CAL_4940 | `InvalidPeriod` | a period, a date, a time or a duration out of its range |
-| CAL_4941 | `UnknownTimeZone` | a TZID neither in the IANA database nor defined by the stream |
-| CAL_4942 | `InvalidEvent` | an event that breaks a rule: its UID, its end, its additions |
+| CAL_4941 | `UnknownTimeZone` | a TZID neither in the IANA database nor defined by the stream, or one that is not UTF-8 |
+| CAL_4942 | `InvalidEvent` | an event that breaks a rule: its UID, its text, its end, its additions |
 | CAL_4960 | `InvalidRequest` | a scheduling request out of its rules |
 | CAL_4980 | `InvalidSetting` | a limit out of its range |
 

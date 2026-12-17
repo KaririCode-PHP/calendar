@@ -74,7 +74,7 @@ final readonly class Period
     public function overlaps(self $other): bool
     {
         if ($this->isEmpty() || $other->isEmpty()) {
-            return $this->contains($other->start) || $other->contains($this->start) || ($this->isEmpty() && $other->isEmpty() && $this->start == $other->start);
+            return $this->start == $other->start || $this->contains($other->start) || $other->contains($this->start);
         }
 
         return $this->start < $other->end && $other->start < $this->end;

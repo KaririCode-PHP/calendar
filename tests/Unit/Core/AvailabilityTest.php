@@ -44,6 +44,17 @@ final class AvailabilityTest extends TestCase
     }
 
     #[Test]
+    public function busyTimeIsMergedInWhateverOrderItComesAndEndsWhereTheWindowStarts(): void
+    {
+        $window = self::day('08:00', '17:00');
+
+        self::assertSame(['09:00-12:00'], self::spans((new Availability())->busy([self::at('09:00', '11:00'), self::at('10:00', '12:00')], $window)));
+        self::assertSame(['09:00-12:00'], self::spans((new Availability())->busy([self::at('10:00', '12:00'), self::at('09:00', '11:00')], $window)));
+        self::assertSame([], (new Availability())->busy([self::at('07:00', '08:00'), self::at('17:00', '18:00')], $window), 'what touches the window from outside');
+        self::assertSame(['08:00-17:00'], self::spans((new Availability())->free([self::at('07:00', '08:00')], $window)));
+    }
+
+    #[Test]
     public function aWindowWithNothingBookedIsFreeAndOneFullyBookedHasNoFreeTime(): void
     {
         $window = self::day('09:00', '17:00');
@@ -66,6 +77,10 @@ final class AvailabilityTest extends TestCase
         self::assertSame(['09:00-09:45', '09:15-10:00', '11:00-11:45', '11:15-12:00', '13:00-13:45', '13:15-14:00'], self::spans((new Availability())->slots($occurrences, $window, lengthSeconds: 2700, stepSeconds: 900)));
         self::assertSame(['09:00-09:40', '09:20-10:00', '11:00-11:40', '11:20-12:00'], self::spans((new Availability())->slots([self::at('10:10', '11:00')], self::day('09:00', '12:00'), lengthSeconds: 2400, stepSeconds: 1200)));
         self::assertSame(['11:20-11:50'], self::spans((new Availability())->slots([self::at('09:00', '11:10')], self::day('09:00', '12:00'), lengthSeconds: 1800, stepSeconds: 1200)), 'the grid starts at the window');
+        $late = new Occurrence(event: new Event(uid: 'late', start: Moment::parse('20261221T090000Z')), start: new DateTimeImmutable('2026-12-21T09:00:00Z'), end: new DateTimeImmutable('2026-12-21T10:00:01Z'));
+        self::assertSame(['10:30-11:00', '11:00-11:30', '11:30-12:00'], self::spans((new Availability())->slots([$late], self::day('09:00', '12:00'), lengthSeconds: 1800)), 'a second past a point of the grid waits for the next');
+        $seconds = (new Availability())->slots([], new Period(new DateTimeImmutable('2026-12-21T09:00:00Z'), new DateTimeImmutable('2026-12-21T09:00:03Z')), lengthSeconds: 1);
+        self::assertSame(['09:00:00', '09:00:01', '09:00:02'], array_map(static fn(Period $slot): string => $slot->start->format('H:i:s'), $seconds), 'slots of one second');
     }
 
     #[Test]

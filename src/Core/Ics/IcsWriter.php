@@ -87,10 +87,10 @@ final readonly class IcsWriter
     }
 
     /**
-     * @return list<Moment>
+     * @return array<Moment>
      */
     private static function moments(Event $event): array
     {
-        return array_values(array_filter([$event->start, $event->end, $event->recurrenceId, ...$event->additions, ...$event->exclusions]));
+        return array_filter([$event->start, $event->end, $event->recurrenceId, ...$event->additions, ...$event->exclusions]);
     }
 }

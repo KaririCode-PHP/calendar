@@ -65,9 +65,10 @@ final readonly class Values
             throw StreamRejectedException::invalidValue($line->name, 'an offset ±HHMM or ±HHMMSS was expected');
         }
 
-        $seconds = (int) $parts[2] * 3600 + (int) $parts[3] * 60 + (int) ($parts[4] ?? 0);
+        [$hours, $minutes, $seconds] = array_map(intval(...), [$parts[2], $parts[3], $parts[4] ?? '0']);
+        $total = $hours * 3600 + $minutes * 60 + $seconds;
 
-        return $parts[1] === '-' ? -$seconds : $seconds;
+        return $parts[1] === '-' ? -$total : $total;
     }
 
     public static function duration(ContentLine $line): Duration

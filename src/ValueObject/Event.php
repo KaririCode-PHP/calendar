@@ -24,8 +24,9 @@ use KaririCode\Calendar\Exception\InvalidValueException;
  * when the start is a time or the reverse, and a timed exclusion on an
  * all-day event.
  *
- * Preconditions: a UID of 1 to 1024 characters without control
- * characters.
+ * Preconditions: a UID of 1 to 1024 characters of UTF-8 text without
+ * control characters; a summary, description and location of UTF-8
+ * text.
  *
  * Thread-safety: immutable.
  *
@@ -96,8 +97,14 @@ final readonly class Event
 
     private function checkIdentity(): void
     {
-        if ($this->uid === '' || mb_strlen($this->uid) > 1024 || preg_match('/[\x00-\x1F\x7F]/', $this->uid) === 1) {
-            throw InvalidValueException::invalidEvent('the UID has 1 to 1024 characters and no control characters');
+        if ($this->uid === '' || mb_strlen($this->uid) > 1024 || preg_match('/[\x00-\x1F\x7F]/u', $this->uid) !== 0) {
+            throw InvalidValueException::invalidEvent('the UID is UTF-8 text of 1 to 1024 characters without control characters');
+        }
+
+        foreach ([$this->summary, $this->description, $this->location] as $text) {
+            if (!mb_check_encoding($text, 'UTF-8')) {
+                throw InvalidValueException::invalidEvent('SUMMARY, DESCRIPTION and LOCATION are UTF-8 text');
+            }
         }
 
         if ($this->sequence < 0) {

@@ -112,6 +112,6 @@ final readonly class DayMatcher
     {
         $fourth = Civil::days(year: $year, month: 1, day: 4);
 
-        return $fourth - (((Civil::weekday($fourth) - $this->plan->weekStart) % 7) + 7) % 7;
+        return $fourth - (Civil::weekday($fourth) - $this->plan->weekStart + 7) % 7;
     }
 }

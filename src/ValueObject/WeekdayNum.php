@@ -54,6 +54,6 @@ final readonly class WeekdayNum
 
     public function format(): string
     {
-        return ($this->ordinal === 0 ? '' : (string) $this->ordinal) . $this->weekday->value;
+        return ($this->ordinal === 0 ? '' : $this->ordinal) . $this->weekday->value;
     }
 }

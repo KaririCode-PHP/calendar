@@ -50,6 +50,9 @@ final class RecurrenceRuleTest extends TestCase
         yield 'UNTIL floating' => ['FREQ=DAILY;UNTIL=19971224T000000', 'FREQ=DAILY;UNTIL=19971224T000000'];
         yield 'UNTIL a date' => ['FREQ=DAILY;UNTIL=19971224', 'FREQ=DAILY;UNTIL=19971224'];
         yield 'signed numbers' => ['FREQ=MONTHLY;BYMONTHDAY=+1,-1', 'FREQ=MONTHLY;BYMONTHDAY=1,-1'];
+        yield 'a single instance' => ['FREQ=DAILY;COUNT=1', 'FREQ=DAILY;COUNT=1'];
+        yield 'one plain weekday, weekly' => ['FREQ=WEEKLY;BYDAY=MO', 'FREQ=WEEKLY;BYDAY=MO'];
+        yield 'one plain weekday in week 20' => ['FREQ=YEARLY;BYWEEKNO=20;BYDAY=MO', 'FREQ=YEARLY;BYDAY=MO;BYWEEKNO=20'];
     }
 
     #[Test]
@@ -114,6 +117,7 @@ final class RecurrenceRuleTest extends TestCase
         yield 'a trailing semicolon' => ['FREQ=DAILY;', 'rule part 2 is not NAME=VALUE'];
         yield 'no value' => ['FREQ=DAILY;COUNT=', 'rule part 2 is not NAME=VALUE'];
         yield 'no equals sign' => ['FREQ', 'rule part 1 is not NAME=VALUE'];
+        yield 'two equals signs' => ['FREQ=DAILY=1', 'rule part 1 is not NAME=VALUE'];
         yield 'BYSECOND 60' => ['FREQ=MINUTELY;BYSECOND=60', 'BYSECOND takes integers from 0 to 59'];
         yield 'BYMINUTE 60' => ['FREQ=HOURLY;BYMINUTE=60', 'BYMINUTE takes integers from 0 to 59'];
         yield 'BYHOUR 24' => ['FREQ=DAILY;BYHOUR=24', 'BYHOUR takes integers from 0 to 23'];
@@ -130,6 +134,7 @@ final class RecurrenceRuleTest extends TestCase
         yield 'an ordinal BYDAY on WEEKLY' => ['FREQ=WEEKLY;BYDAY=1MO', 'an ordinal BYDAY needs FREQ=MONTHLY, or FREQ=YEARLY without BYWEEKNO'];
         yield 'an ordinal BYDAY on DAILY' => ['FREQ=DAILY;BYDAY=-1MO', 'an ordinal BYDAY needs FREQ=MONTHLY, or FREQ=YEARLY without BYWEEKNO'];
         yield 'an ordinal BYDAY with BYWEEKNO' => ['FREQ=YEARLY;BYWEEKNO=1;BYDAY=1MO', 'an ordinal BYDAY needs FREQ=MONTHLY, or FREQ=YEARLY without BYWEEKNO'];
+        yield 'an ordinal BYDAY before a plain one, with BYWEEKNO' => ['FREQ=YEARLY;BYWEEKNO=1;BYDAY=1MO,TU', 'an ordinal BYDAY needs FREQ=MONTHLY, or FREQ=YEARLY without BYWEEKNO'];
         yield 'BYMONTHDAY on WEEKLY' => ['FREQ=WEEKLY;BYMONTHDAY=1', 'BYMONTHDAY does not go with FREQ=WEEKLY'];
         yield 'BYYEARDAY on DAILY' => ['FREQ=DAILY;BYYEARDAY=1', 'BYYEARDAY does not go with FREQ=DAILY'];
         yield 'BYYEARDAY on WEEKLY' => ['FREQ=WEEKLY;BYYEARDAY=1', 'BYYEARDAY does not go with FREQ=WEEKLY'];
@@ -165,10 +170,12 @@ final class RecurrenceRuleTest extends TestCase
         self::assertSame([0, 1, 2, 3, 4, 5, 6], array_map(static fn(Weekday $weekday): int => $weekday->index(), Weekday::cases()));
         self::assertSame(Weekday::Monday, Weekday::ofIndex(7));
         self::assertSame(Weekday::Sunday, Weekday::ofIndex(-1));
+        self::assertSame([Weekday::Tuesday, Weekday::Saturday], [Weekday::ofIndex(8), Weekday::ofIndex(-9)]);
         self::assertSame('-1FR', WeekdayNum::parse('-1fr')->format());
         self::assertSame('20MO', WeekdayNum::parse('+20MO')->format());
         self::assertSame('SU', WeekdayNum::parse('SU')->format());
         self::assertSame(-53, (new WeekdayNum(Weekday::Monday, -53))->ordinal);
+        self::assertSame([0, 'TH'], [(new WeekdayNum(Weekday::Thursday))->ordinal, (new WeekdayNum(Weekday::Thursday))->format()], 'every Thursday of the period');
     }
 
     #[Test]

@@ -35,7 +35,7 @@ final readonly class DirectDays
 {
     private bool $applies;
 
-    /** @var list<int> */
+    /** @var array<int> */
     private array $months;
 
     /** @var list<array{int, int}> */
@@ -46,9 +46,7 @@ final readonly class DirectDays
 
     public function __construct(private Plan $plan)
     {
-        $months = array_keys($plan->months);
-        sort($months);
-        $this->months = $months;
+        $this->months = array_keys($plan->months);
         $this->nth = array_map(static fn(int $key): array => [intdiv($key - (($key % 7) + 7) % 7, 7), (($key % 7) + 7) % 7], array_keys($plan->nthWeekdays));
         $this->monthDays = array_keys($plan->monthDays);
         $this->applies = $plan->frequency <= Plan::MONTHLY
@@ -90,7 +88,7 @@ final readonly class DirectDays
      * lets it through, the months of BYMONTH or all twelve for a YEARLY
      * one.
      *
-     * @return list<int>
+     * @return array<int>
      */
     private function months(?int $month): array
     {
@@ -111,8 +109,8 @@ final readonly class DirectDays
 
         foreach ($this->nth as [$ordinal, $weekday]) {
             $day = $ordinal > 0
-                ? $first + ((($weekday - Civil::weekday($first)) % 7) + 7) % 7 + ($ordinal - 1) * 7
-                : $last - (((Civil::weekday($last) - $weekday) % 7) + 7) % 7 + ($ordinal + 1) * 7;
+                ? $first + ($weekday - Civil::weekday($first) + 7) % 7 + ($ordinal - 1) * 7
+                : $last - (Civil::weekday($last) - $weekday + 7) % 7 + ($ordinal + 1) * 7;
 
             if ($day >= $first && $day <= $last) {
                 $days[] = $day;
@@ -147,7 +145,7 @@ final readonly class DirectDays
      */
     private static function sorted(array $days): array
     {
-        $unique = array_values(array_unique($days));
+        $unique = array_unique($days);
         sort($unique);
 
         return $unique;

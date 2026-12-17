@@ -123,7 +123,7 @@ final readonly class RecurrenceSet
 
         $bound = Bound::of(until: $rule->until, start: $start, clock: $this->clock);
         $walker = new Walker(Plan::compile($rule, $start->wall));
-        $target = $rule->count === null ? $this->clock->wall($from) - $this->length->bound() - Civil::DAY : $start->wall;
+        $target = $rule->count === null ? $this->clock->wall($from) - $this->length->bound() : $start->wall;
         $last = min($this->clock->wall($to) + Civil::DAY, $bound->lastWall);
         $counted = 1;
 

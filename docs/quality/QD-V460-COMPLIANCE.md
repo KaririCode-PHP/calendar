@@ -33,7 +33,22 @@ PHPStan and Psalm run without a baseline, and the complexity baseline
 (`tools/complexity-baseline.json`) and the `perf:audit` baseline are empty.
 Every line of `src/` is covered by the tests that name its class, with no
 `@codeCoverageIgnore`: branches the rules make unreachable were removed
-rather than ignored. Mutation testing runs over the unit suite.
+rather than ignored. Mutation testing runs over the unit suite, each
+mutant against the tests that name its class. The mutants that survive
+change nothing a caller can observe, and each kind is named here so that a
+new one stands out: the cost of a walk the budget already bounds (one more
+period, move or search than needed, in `Bound`, `Length::bound()`, `Plan`,
+`Stepper`, `Walker` and `ZoneReader`); conditions that valid values never
+meet (an ordinal, a month day or a BYSETPOS of zero, a transition with the
+same offset on both sides); casts and re-indexing of values that already
+have their type; the instant of an excluded date, whose whole day is
+excluded anyway; the key of `Calendar`, one-to-one whatever the order of
+its parts; the offset field of a named zone, which reads its offsets from
+the database; the year formula of `Civil`, whose bounds have slack
+(`WalkerTest` checks every day of a 400-year cycle against PHP); and the
+search of a defined zone, which finds the same offset however it splits
+the list. `WalkerTest` pins the cost of each kind of walk, so a change to
+what the budget counts fails a test.
 
 ## The documents
 
