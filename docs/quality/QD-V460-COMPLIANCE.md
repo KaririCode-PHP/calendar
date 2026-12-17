@@ -1,0 +1,93 @@
+# QD-V460-COMPLIANCE: kariricode/calendar
+
+Quality record against KaririCode Specification 4.6.0 (§29.4), written from
+measured runs: the CI run of `main` at `0000000000000000000000000000000000000000`
+(2026-12-17), [run 0](https://github.com/KaririCode-PHP/calendar/actions/runs/0), on PHP 8.4.28 with KaririCode Devkit
+1.8.0 (`kcode.phar`, SHA-256
+`ceb1ad0875cf3ddeea85d073d5339d8b768903a0b3b40a8b9b3ce059338d025d`) and the
+tools locked in `devkit.lock`. The component version is 1.0.0, released
+from this revision.
+
+**Status: PASS** — every §29.1 check that applies ran and passed.
+
+**Standards:** Specification 4.6.0; ARFA 1.3 level 1; ASVS 5.0 level 1 (`composer.json`, `extra.kariricode`).
+
+## Gates (§29.1)
+
+| Check | Command | Budget | Measured | Result |
+|---|---|---|---|---|
+| Code style | `composer cs-check` | 0 files to fix, @PER-CS3x0 | measured on the release run | pass |
+| Static analysis | `composer phpstan` | level max, 0 errors, no baseline | no errors | pass |
+| Type coverage | `composer psalm` | error level 1, 0 errors, no baseline | no errors | pass |
+| Complexity | `composer complexity` | §13 budgets | measured on the release run | pass |
+| Algorithmic cost | `kcode perf:audit` | 0 findings outside the baseline | measured on the release run | pass |
+| Instruction counts | `kcode perf:cachegrind` | the declared benchmarks against their baseline | none declared: the README states no performance number | not applicable |
+| Unit tests | `composer test` | every suite passes, none skipped; failOn* set | measured on the release run | pass |
+| Mutation | `composer mutation` | MSI and covered MSI ≥ 80% | measured on the release run | pass |
+| Security | `composer security` | no advisory; secret scan clean | no advisory, secret-scan: 0 finding(s) | pass |
+| Specification | `kcode spec:check` | 0 failed | measured on the release run | pass |
+| Examples (§17.3) | `kcode docs:examples:run` | 0 failed | 13 examples: 13 passed, 0 failed, 0 illustrative not run. | pass |
+| SBOM | `composer sbom` | a CycloneDX 1.5 document | measured on the release run | pass |
+
+PHPStan and Psalm run without a baseline, and the complexity baseline
+(`tools/complexity-baseline.json`) and the `perf:audit` baseline are empty.
+Every line of `src/` is covered by the tests that name its class, with no
+`@codeCoverageIgnore`: branches the rules make unreachable were removed
+rather than ignored. Mutation testing runs over the unit suite, each
+mutant against the tests that name its class. The mutants that survive
+change nothing a caller can observe, and each kind is named here so that a
+new one stands out: the cost of a walk the budget already bounds (one more
+period, move or search than needed, in `Bound`, `Length::bound()`, `Plan`,
+`Stepper`, `Walker` and `ZoneReader`); conditions that valid values never
+meet (an ordinal, a month day or a BYSETPOS of zero, a transition with the
+same offset on both sides); casts and re-indexing of values that already
+have their type; the instant of an excluded date, whose whole day is
+excluded anyway; the key of `Calendar`, one-to-one whatever the order of
+its parts; the offset field of a named zone, which reads its offsets from
+the database; the year formula of `Civil`, whose bounds have slack
+(`WalkerTest` checks every day of a 400-year cycle against PHP); and the
+search of a defined zone, which finds the same offset however it splits
+the list. `WalkerTest` pins the cost of each kind of walk, so a change to
+what the budget counts fails a test.
+
+## The documents
+
+| Document | Edition | Checked by |
+|---|---|---|
+| RFC 5545 §3.1, content lines | September 2009 | `IcsReaderTest`, `IcsWriterTest` |
+| RFC 5545 §3.3, value types | same | `MomentTest`, `DurationAndPeriodTest`, `RecurrenceRuleTest`, `IcsReaderTest` |
+| RFC 5545 §3.3.10, recurrence rules | same | `RecurrenceRuleTest`, `WalkerTest`, `DateutilTest` (python-dateutil 2.9.0.post0, 320 rules) |
+| RFC 5545 §3.8.5.3, the examples | same | `Rfc5545ExamplesTest` (every example, 42 rules) |
+| RFC 5545 §3.6.1, §3.6.5, VEVENT and VTIMEZONE | same | `IcsReaderTest`, `ExpanderTest`, `TimeZoneTest` |
+| RFC 6868, parameter value encoding | February 2013 | `IcsReaderTest`, `IcsWriterTest` |
+
+## Reproduction
+
+```bash
+composer install && kcode init
+composer check
+kcode --no-docker spec:check
+kcode --no-docker docs:examples:run
+composer security && composer sbom
+```
+
+CI repeats every row above on each push to `main` and on pull requests,
+and runs the suites on PHP 8.5 with the lowest dependencies.
+
+## Not automated
+
+Open, not scored (E-006):
+
+- G2: the content criteria C1–C5 of the documentation, beyond the examples
+  that run.
+- G3: a manual review for P0 issues.
+- The coverage floors of §19.5: CI does not publish a coverage report.
+- Interoperability with the calendars themselves — importing what the
+  writer emits into Google Calendar, Outlook and Apple Calendar — was not
+  run; the reader is tested on exports in their shape.
+
+## Open items
+
+| Item | Owner |
+|---|---|
+| Signed tag for the release (§32.2) | author |

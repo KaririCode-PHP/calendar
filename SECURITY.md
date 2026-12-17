@@ -1,0 +1,73 @@
+# Security Policy
+
+## Supported versions
+
+| Version | Supported |
+|---|---|
+| 1.x | yes |
+
+## Reporting a vulnerability
+
+Report it privately through GitHub's
+[security advisories](https://github.com/KaririCode-PHP/calendar/security/advisories/new),
+or by e-mail to walmir.silva@kariricode.org. Please do not open a public
+issue.
+
+## Threat model
+
+A calendar stream comes from outside the application: a subscribed feed,
+an invitation attached to an e-mail, a file a user uploads, the response of
+a provider's API. Whoever writes it controls every byte, including the
+recurrence rules, whose cost the reader pays when it expands them. The
+package defends these things:
+
+| Threat | Defence |
+|---|---|
+| A stream too large to hold | refused before it is split, past `maxBytes` (CAL_4901) |
+| A line folded without end, or one huge line | unfolded in linear time; refused past `maxLineBytes` (CAL_4904) |
+| Thousands of components, or nesting without end | refused past `maxComponents` and `maxDepth` (CAL_4906, CAL_4907) |
+| Bytes that are not UTF-8, NUL bytes, control characters | refused (CAL_4902, CAL_4903) |
+| A rule that expands without end: `FREQ=SECONDLY` over years, a rule no day satisfies, an interval no hour reaches | every expansion walks within `maxSteps` and returns at most `maxOccurrences`, across all the events of a call (CAL_4921) |
+| A VTIMEZONE built to walk forever | its rules walk on the same budget, from 1900 to 2199 at most (CAL_4921) |
+| A value read two ways — a date read as a time, an unknown zone read as UTC, an excluded date ignored | refused rather than guessed: VALUE must agree with the text, a TZID must be known or defined, a property that may appear once appears once (CAL_4908–CAL_4910, CAL_4941) |
+| Text that breaks the stream when written back: new lines, separators, control characters, bytes that are not UTF-8 | escaped as TEXT, quoted as parameters, control characters dropped, lines folded without splitting a character; text that is not UTF-8 refused when the event, the calendar or the zone is built (CAL_4941, CAL_4942) |
+
+Out of scope, by design:
+
+- Fetching: the package reads strings; download feeds with a size limit,
+  a time-out and only from addresses you allow (server-side request
+  forgery is the application's to prevent).
+- Who may see a calendar: authorization belongs to the application.
+- Rendering: SUMMARY, DESCRIPTION and LOCATION are the sender's text;
+  encode them for the page, the e-mail or the terminal that shows them.
+- iTIP: the package does not act on METHOD, ATTENDEE or ORGANIZER; an
+  application that does must decide whom it trusts to change an event.
+
+## ASVS 5.0 requirement map
+
+The target is level 1; ASVS verifies applications, so each row names what
+the package does and what stays with the application. The requirement text
+is summarized here; the authoritative wording is in
+[OWASP ASVS 5.0.0](https://github.com/OWASP/ASVS/tree/v5.0.0).
+
+| Requirement | Level | What the package does | Left to the application | Evidence |
+|---|---|---|---|---|
+| V2.2.1 input is validated against its expected structure and limits | 1 | streams by the grammar of RFC 5545; rules, events, periods, durations and zones by their rules, in their constructors | validate what it adds around a calendar | `IcsReaderTest`, `RecurrenceRuleTest`, `EventTest` |
+| V5.2.1 files are accepted only at a size the application can process | 1 | `maxBytes`, `maxLineBytes`, `maxComponents`, `maxDepth` | limit the upload or the download before the bytes reach the reader | `IcsReaderTest`, `CalendarLimitsTest` |
+| V15.1.3 resource-demanding functionality is documented with its defences | 2 | the expansion, the reading of VTIMEZONE, slots and conflicts, with their limits ([ADR-002](docs/adr/ADR-002-recurrence-on-the-wall-clock.md), [ADR-003](docs/adr/ADR-003-reading-and-writing-icalendar-streams.md)) | document the endpoints that call them | this file, README "Resource limits" |
+| V15.2.2 defences against loss of availability from such functionality | 2 | a budget of steps and of occurrences per call, shared by every rule it walks | lower the limits for untrusted calendars; time out the request | `ExpanderTest`, `WalkerTest`, `AvailabilityTest` |
+| V16.5.1 a generic message on errors the consumer sees | 2 | codes and messages for developers, values from the stream quoted and escaped | show the user a message of your own; log the exception | `ExceptionTest` |
+
+## Supply chain
+
+- Runtime dependencies: `kariricode/exception`, `kariricode/contract` and
+  `psr/clock`; ext-date and its time zone database.
+- `composer.lock` is committed. `composer security` validates the manifest,
+  audits the runtime lock and the toolchain lock (`.kcode/composer.lock`)
+  for advisories, and scans the tree for secrets.
+- `composer sbom` writes a CycloneDX document; CI keeps it as a build
+  artifact.
+- CI installs kcode with a verified checksum, pins every action by its full
+  commit SHA, and runs the dependency review on pull requests.
+- Release tags are created and signed by the maintainer (Specification 4.6
+  §32.2).

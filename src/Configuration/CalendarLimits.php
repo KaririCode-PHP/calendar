@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Calendar\Configuration;
+
+use KaririCode\Calendar\Exception\CalendarConfigurationException;
+
+// ── Configuration: CalendarLimits ────────────────────────────────────
+// What one stream and one expansion may cost.
+// ─────────────────────────────────────────────────────────────────────
+
+/**
+ * The bounds the package keeps on input it does not control. A stream
+ * is read only up to maxBytes, with no unfolded content line longer than
+ * maxLineBytes, no more than maxComponents components nested no deeper
+ * than maxDepth. An expansion returns at most maxOccurrences occurrences
+ * and spends at most maxSteps steps across all the rules it walks. The
+ * defaults hold a busy calendar of several years and refuse a stream
+ * built to exhaust the process.
+ *
+ * Preconditions: every limit from 1 to its ceiling.
+ *
+ * Thread-safety: immutable.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $limits = new CalendarLimits(maxBytes: 1048576, maxOccurrences: 2000);
+ *
+ * References: ADR-003; ASVS 5.0 V15.2.2, V5.2.1.
+ *
+ * @api
+ */
+final readonly class CalendarLimits
+{
+    public function __construct(
+        public int $maxBytes = 4_194_304,
+        public int $maxLineBytes = 262_144,
+        public int $maxComponents = 20_000,
+        public int $maxDepth = 8,
+        public int $maxOccurrences = 10_000,
+        public int $maxSteps = 2_000_000,
+    ) {
+        $settings = [
+            ['maxBytes', $maxBytes, 268_435_456],
+            ['maxLineBytes', $maxLineBytes, 16_777_216],
+            ['maxComponents', $maxComponents, 1_000_000],
+            ['maxDepth', $maxDepth, 64],
+            ['maxOccurrences', $maxOccurrences, 10_000_000],
+            ['maxSteps', $maxSteps, 1_000_000_000],
+        ];
+
+        foreach ($settings as [$setting, $value, $ceiling]) {
+            if ($value < 1 || $value > $ceiling) {
+                throw CalendarConfigurationException::invalidSetting($setting, 'runs from 1 to ' . $ceiling);
+            }
+        }
+    }
+}
