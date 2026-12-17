@@ -1,5 +1,8 @@
 * text=auto eol=lf
 
+# iCalendar ends its lines in CRLF (RFC 5545 §3.1); the fixtures keep them.
+*.ics -text
+
 # Development files stay out of the dist archive (composer --prefer-dist).
 /.github                export-ignore
 /docs                   export-ignore
