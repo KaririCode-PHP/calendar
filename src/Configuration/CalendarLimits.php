@@ -29,7 +29,7 @@ use KaririCode\Calendar\Exception\CalendarConfigurationException;
  *
  *     $limits = new CalendarLimits(maxBytes: 1048576, maxOccurrences: 2000);
  *
- * References: ADR-003; ASVS 5.0 V2.4.1, V5.2.1.
+ * References: ADR-003; ASVS 5.0 V15.2.2, V5.2.1.
  *
  * @api
  */

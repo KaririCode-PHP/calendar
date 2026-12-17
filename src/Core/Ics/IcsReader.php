@@ -35,7 +35,7 @@ use KaririCode\Calendar\ValueObject\Calendar;
  *     count($calendar->events);
  *
  * References: ADR-003; ADR-005; RFC 5545 §3.4, §3.6, §3.7; ASVS 5.0
- * V2.2.1, V2.4.1.
+ * V2.2.1, V15.2.2.
  *
  * @api
  */

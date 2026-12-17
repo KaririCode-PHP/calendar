@@ -29,7 +29,7 @@ use KaririCode\Calendar\Exception\ExpansionLimitException;
  *     $budget = new Budget(steps: 1000000, occurrences: 10000);
  *     $budget->spend(366);
  *
- * References: ADR-002; ASVS 5.0 V2.4.1.
+ * References: ADR-002; ASVS 5.0 V15.2.2.
  *
  * @internal
  */

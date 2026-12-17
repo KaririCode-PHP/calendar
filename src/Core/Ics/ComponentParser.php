@@ -30,7 +30,7 @@ use KaririCode\Calendar\Exception\StreamRejectedException;
  *
  *     $root = (new ComponentParser($limits))->parse($lines);
  *
- * References: ADR-003; RFC 5545 §3.4, §3.6; ASVS 5.0 V2.4.1.
+ * References: ADR-003; RFC 5545 §3.4, §3.6; ASVS 5.0 V15.2.2.
  *
  * @internal
  */
