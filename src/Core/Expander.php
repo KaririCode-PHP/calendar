@@ -59,7 +59,7 @@ final readonly class Expander
         $found = [];
 
         foreach ($calendar->events as $event) {
-            $found[] = $this->instances($event, [$window, $floatingIn], $overridden[$event->uid] ?? [], $budget);
+            $found[] = $this->instances(event: $event, view: [$window, $floatingIn], setAside: $overridden[$event->uid] ?? [], budget: $budget);
         }
 
         return self::sorted(array_merge(...$found));
@@ -72,7 +72,7 @@ final readonly class Expander
      */
     public function expand(Event $event, Period $window, ?TimeZone $floatingIn = null): array
     {
-        return self::sorted($this->instances($event, [$window, $floatingIn], [], $this->budget()));
+        return self::sorted($this->instances(event: $event, view: [$window, $floatingIn], setAside: [], budget: $this->budget()));
     }
 
     /**
@@ -87,7 +87,7 @@ final readonly class Expander
         $clock = $event->start->isFloating() ? $floatingIn ?? TimeZone::utc() : $event->start->zone;
         $set = new RecurrenceSet($event, $clock);
         [$from, $to] = [$window->start->getTimestamp(), $window->end->getTimestamp()];
-        $instances = $event->isOverride() ? $set->single($from, $to, $budget) : $set->within($from, $to, $setAside, $budget);
+        $instances = $event->isOverride() ? $set->single(from: $from, to: $to, budget: $budget) : $set->within(from: $from, to: $to, setAside: $setAside, budget: $budget);
         $recurring = $event->isRecurring() || $event->isOverride();
 
         return array_map(static fn(array $instance): Occurrence => new Occurrence(

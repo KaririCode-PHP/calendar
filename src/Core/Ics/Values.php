@@ -110,7 +110,7 @@ final readonly class Values
         $tzid = $line->parameter('TZID');
         $zone = $tzid === null ? null : $this->zones->zone($tzid);
 
-        return array_map(static fn(string $text): Moment => self::one($line, $text, [$type, $zone]), explode(',', $line->value));
+        return array_map(static fn(string $text): Moment => self::one(line: $line, text: $text, form: [$type, $zone]), explode(',', $line->value));
     }
 
     /**

@@ -48,7 +48,7 @@ final readonly class ComponentParser
         }
 
         [$index, $count] = [0, 0];
-        $root = $this->component($lines, $index, 1, $count);
+        $root = $this->component(lines: $lines, index: $index, depth: 1, count: $count);
 
         if ($index < count($lines)) {
             throw StreamRejectedException::notACalendar();
@@ -64,7 +64,7 @@ final readonly class ComponentParser
      */
     private function component(array $lines, int &$index, int $depth, int &$count): Component
     {
-        $begin = $this->open($lines[$index], $depth, ++$count);
+        $begin = $this->open(text: $lines[$index], depth: $depth, count: ++$count);
         $name = strtoupper($begin->value);
         [$properties, $components] = [[], []];
         ++$index;
@@ -73,7 +73,7 @@ final readonly class ComponentParser
             $line = ContentLine::parse($lines[$index][1], $lines[$index][0]);
 
             if ($line->name === 'BEGIN') {
-                $components[] = $this->component($lines, $index, $depth + 1, $count);
+                $components[] = $this->component(lines: $lines, index: $index, depth: $depth + 1, count: $count);
 
                 continue;
             }

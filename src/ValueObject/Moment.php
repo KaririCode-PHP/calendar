@@ -30,7 +30,7 @@ use KaririCode\Calendar\Exception\InvalidValueException;
  * Example:
  *
  *     $start = Moment::of(new DateTimeImmutable('2026-12-21 09:00', new DateTimeZone('America/Sao_Paulo')));
- *     $start->timestamp(); // 1766318400
+ *     $start->timestamp(); // 1797854400
  *
  * References: ADR-005; RFC 5545 §3.3.4, §3.3.5.
  *
@@ -73,7 +73,7 @@ final readonly class Moment
             throw InvalidValueException::invalidPeriod(sprintf('%04d-%02d-%02d is not a date', $year, $month, $day));
         }
 
-        return self::onDay(Civil::days($year, $month, $day));
+        return self::onDay(Civil::days(year: $year, month: $month, day: $day));
     }
 
     /** The date a day count names: days since 1970-01-01. */

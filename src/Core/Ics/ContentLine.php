@@ -52,17 +52,17 @@ final readonly class ContentLine
     public static function parse(string $text, int $line): self
     {
         $position = 0;
-        $name = self::name($text, $position, $line);
+        $name = self::name(text: $text, position: $position, line: $line);
         $parameters = [];
 
         while (($text[$position] ?? '') === ';') {
             ++$position;
-            $parameter = self::name($text, $position, $line);
-            self::expect($text, $position, '=', $line);
-            $parameters[$parameter] = [...$parameters[$parameter] ?? [], ...self::values($text, $position, $line)];
+            $parameter = self::name(text: $text, position: $position, line: $line);
+            self::expect(text: $text, position: $position, character: '=', line: $line);
+            $parameters[$parameter] = [...$parameters[$parameter] ?? [], ...self::values($text, $position)];
         }
 
-        self::expect($text, $position, ':', $line);
+        self::expect(text: $text, position: $position, character: ':', line: $line);
         $value = substr($text, $position);
 
         if (preg_match('/[\x00-\x08\x0A-\x1F\x7F]/', $value) === 1) {
@@ -92,17 +92,14 @@ final readonly class ContentLine
     /**
      * @return list<string>
      */
-    private static function values(string $text, int &$position, int $line): array
+    private static function values(string $text, int &$position): array
     {
         $values = [];
 
         while (true) {
-            if (preg_match(self::PARAMETER_VALUE, $text, $match, 0, $position) !== 1) {
-                throw StreamRejectedException::malformedLine($line, 'a parameter value is malformed at column ' . ($position + 1));
-            }
-
-            $position += strlen($match[0]);
-            $values[] = self::caret($match[1] === '' ? $match[2] ?? '' : $match[1]);
+            preg_match(self::PARAMETER_VALUE, $text, $match, 0, $position);
+            $position += strlen($match[0] ?? '');
+            $values[] = self::caret(($match[1] ?? '') === '' ? $match[2] ?? '' : $match[1]);
 
             if (($text[$position] ?? '') !== ',') {
                 return $values;

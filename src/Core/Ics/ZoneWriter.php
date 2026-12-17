@@ -45,8 +45,8 @@ final readonly class ZoneWriter
      */
     public static function lines(TimeZone $zone, int $firstYear, int $lastYear): array
     {
-        $from = Civil::days($firstYear, 1, 1) * Civil::DAY;
-        $transitions = $zone->transitions($from, Civil::days(min(9999, $lastYear + self::YEARS_AFTER), 12, 31) * Civil::DAY);
+        $from = Civil::days(year: $firstYear, month: 1, day: 1) * Civil::DAY;
+        $transitions = $zone->transitions($from, Civil::days(year: min(9999, $lastYear + self::YEARS_AFTER), month: 12, day: 31) * Civil::DAY);
         $observances = $transitions === [] ? [self::fixed($zone, $from)] : self::observances($transitions);
 
         return ['BEGIN:VTIMEZONE', 'TZID:' . Text::escape($zone->id), ...array_merge(...$observances), 'END:VTIMEZONE'];
@@ -59,7 +59,7 @@ final readonly class ZoneWriter
     {
         $offset = self::offset($zone->offsetAt($from));
 
-        return ['BEGIN:STANDARD', 'DTSTART:' . self::local($from + $zone->offsetAt($from)), 'TZOFFSETFROM:' . $offset, 'TZOFFSETTO:' . $offset, 'END:STANDARD'];
+        return ['BEGIN:STANDARD', 'DTSTART:' . self::local($from), 'TZOFFSETFROM:' . $offset, 'TZOFFSETTO:' . $offset, 'END:STANDARD'];
     }
 
     /**

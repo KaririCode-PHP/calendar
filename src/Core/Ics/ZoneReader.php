@@ -8,7 +8,6 @@ use KaririCode\Calendar\Core\Recurrence\Bound;
 use KaririCode\Calendar\Core\Recurrence\Budget;
 use KaririCode\Calendar\Core\Recurrence\Plan;
 use KaririCode\Calendar\Core\Recurrence\Walker;
-use KaririCode\Calendar\Exception\InvalidValueException;
 use KaririCode\Calendar\Exception\StreamRejectedException;
 use KaririCode\Calendar\ValueObject\Moment;
 use KaririCode\Calendar\ValueObject\RecurrenceRule;
@@ -64,11 +63,7 @@ final readonly class ZoneReader
 
         usort($starts, static fn(array $first, array $second): int => $first[0] <=> $second[0]);
 
-        try {
-            return TimeZone::defined($tzid, $starts[0][1], array_map(static fn(array $start): array => [$start[0], $start[2]], $starts));
-        } catch (InvalidValueException) {
-            throw StreamRejectedException::invalidValue('VTIMEZONE', 'the transitions of ' . $tzid . ' are out of range');
-        }
+        return TimeZone::defined(id: $tzid, initialOffset: $starts[0][1], transitions: array_map(static fn(array $start): array => [$start[0], $start[2]], $starts));
     }
 
     /**
@@ -86,7 +81,7 @@ final readonly class ZoneReader
         $dates = array_merge(...array_map($values->moments(...), $observance->all('RDATE')));
         $walls = [
             $start->wall,
-            ...self::rule($observance, $start, $from, $budget),
+            ...self::rule(observance: $observance, start: $start, from: $from, budget: $budget),
             ...array_map(static fn(Moment $date): int => $date->isFloating() ? $date->wall : $date->timestamp() + $from, $dates),
         ];
 
@@ -107,13 +102,13 @@ final readonly class ZoneReader
         }
 
         $rule = RecurrenceRule::parse($line->value);
-        $bound = Bound::of($rule->until, $start, TimeZone::utc());
+        $bound = Bound::of(until: $rule->until, start: $start, clock: TimeZone::utc());
         $walker = new Walker(Plan::compile($rule, $start->wall));
         $walls = [];
 
         $target = $rule->count === null ? max($start->wall, self::DAWN) : $start->wall;
 
-        foreach ($walker->walls($walker->near($start->wall, $target), $start->wall + 1, min(self::HORIZON, $bound->lastWall), $budget) as $wall) {
+        foreach ($walker->walls(cursor: $walker->near($start->wall, $target), startWall: $start->wall + 1, endWall: min(self::HORIZON, $bound->lastWall), budget: $budget) as $wall) {
             if (!$bound->admits($wall, $wall - $from) || ($rule->count !== null && count($walls) + 1 >= $rule->count)) {
                 break;
             }

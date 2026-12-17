@@ -46,7 +46,7 @@ final readonly class IcsWriter
     public function write(Calendar $calendar): string
     {
         $now = $this->clock->now();
-        $zones = array_map(static fn(array $use): array => ZoneWriter::lines($use[0], $use[1], $use[2]), self::zones($calendar));
+        $zones = array_map(static fn(array $use): array => ZoneWriter::lines(zone: $use[0], firstYear: $use[1], lastYear: $use[2]), self::zones($calendar));
         $events = array_map(static fn(Event $event): array => EventWriter::lines($event, $now), $calendar->events);
         $lines = [
             'BEGIN:VCALENDAR',

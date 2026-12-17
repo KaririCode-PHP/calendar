@@ -115,8 +115,8 @@ final readonly class Walker
         $secondOfDay = $cursor->hour * 3600 + $cursor->minute * 60 + $cursor->second;
 
         return match ($this->plan->frequency) {
-            Plan::YEARLY => Civil::days($cursor->year, 1, 1) * Civil::DAY,
-            Plan::MONTHLY => Civil::days($cursor->year, $cursor->month, 1) * Civil::DAY,
+            Plan::YEARLY => Civil::days(year: $cursor->year, month: 1, day: 1) * Civil::DAY,
+            Plan::MONTHLY => Civil::days(year: $cursor->year, month: $cursor->month, day: 1) * Civil::DAY,
             Plan::WEEKLY, Plan::DAILY => $cursor->day * Civil::DAY,
             Plan::HOURLY => $cursor->day * Civil::DAY + $cursor->hour * 3600,
             Plan::MINUTELY => $cursor->day * Civil::DAY + $cursor->hour * 3600 + $cursor->minute * 60,
@@ -157,7 +157,7 @@ final readonly class Walker
     {
         return match ($this->plan->frequency) {
             Plan::YEARLY => $this->yearDays($cursor->year),
-            Plan::MONTHLY => self::span(Civil::days($cursor->year, $cursor->month, 1), Civil::monthLength($cursor->year, $cursor->month)),
+            Plan::MONTHLY => self::span(Civil::days(year: $cursor->year, month: $cursor->month, day: 1), Civil::monthLength($cursor->year, $cursor->month)),
             Plan::WEEKLY => self::span($cursor->day, 7 - $this->stepper->sinceWeekStart($cursor->day)),
             default => [$cursor->day],
         };
@@ -169,13 +169,13 @@ final readonly class Walker
     private function yearDays(int $year): array
     {
         if ($this->monthOrder === []) {
-            return self::span(Civil::days($year, 1, 1), Civil::isLeap($year) ? 366 : 365);
+            return self::span(Civil::days(year: $year, month: 1, day: 1), Civil::isLeap($year) ? 366 : 365);
         }
 
         $spans = [];
 
         foreach ($this->monthOrder as $month) {
-            $spans[] = self::span(Civil::days($year, $month, 1), Civil::monthLength($year, $month));
+            $spans[] = self::span(Civil::days(year: $year, month: $month, day: 1), Civil::monthLength($year, $month));
         }
 
         return array_merge(...$spans);

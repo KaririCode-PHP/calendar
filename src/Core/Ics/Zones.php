@@ -74,7 +74,7 @@ final class Zones
         } catch (InvalidValueException $unknown) {
             $definition = $this->definitions[$tzid] ?? throw $unknown;
 
-            return ZoneReader::read($tzid, $definition, $this->budget);
+            return ZoneReader::read(tzid: $tzid, timezone: $definition, budget: $this->budget);
         }
     }
 }

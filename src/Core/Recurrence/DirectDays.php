@@ -71,13 +71,13 @@ final readonly class DirectDays
         }
 
         if ($this->nth !== [] && !$this->plan->nthInMonth) {
-            return self::sorted($this->nthOf(Civil::days($year, 1, 1), Civil::isLeap($year) ? 366 : 365));
+            return self::sorted($this->nthOf(Civil::days(year: $year, month: 1, day: 1), Civil::isLeap($year) ? 366 : 365));
         }
 
         $days = [];
 
         foreach ($this->months($month) as $each) {
-            $first = Civil::days($year, $each, 1);
+            $first = Civil::days(year: $year, month: $each, day: 1);
             $length = Civil::monthLength($year, $each);
             $days[] = $this->nth === [] ? $this->monthDaysOf($first, $length) : $this->nthOf($first, $length);
         }

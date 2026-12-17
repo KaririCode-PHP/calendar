@@ -83,13 +83,7 @@ final readonly class Stepper
     {
         $interval = $this->plan->interval;
         $hour = $cursor->hour + ($filtered ? intdiv(23 - $cursor->hour, $interval) * $interval : 0);
-        $step = $this->advance($hour, $this->plan->hours, 24);
-
-        if ($step === null) {
-            return [null, 24];
-        }
-
-        [$days, $hour, $work] = $step;
+        [$days, $hour, $work] = $this->advance(value: $hour, values: $this->plan->hours, base: 24);
 
         return [$cursor->on($cursor->day + $days, $hour * 3600 + $cursor->minute * 60 + $cursor->second), $work];
     }
@@ -105,18 +99,12 @@ final readonly class Stepper
         $tries = intdiv(1440, self::gcd($interval, 1440));
 
         for ($try = 0; $try < $tries; ++$try) {
-            $step = $this->advance($minute, $this->plan->minutes, 60);
-
-            if ($step === null) {
-                return [null, $work + 60];
-            }
-
-            [$hours, $minute, $steps] = $step;
+            [$hours, $minute, $steps] = $this->advance(value: $minute, values: $this->plan->minutes, base: 60);
             $work += $steps;
             $day += intdiv($hour + $hours, 24);
             $hour = ($hour + $hours) % 24;
 
-            if ($this->fits($hour, -1, -1)) {
+            if ($this->fits(hour: $hour, minute: -1, second: -1)) {
                 return [$cursor->on($day, $hour * 3600 + $minute * 60 + $cursor->second), $work];
             }
         }
@@ -136,18 +124,12 @@ final readonly class Stepper
         $tries = intdiv(86400, self::gcd($interval, 86400));
 
         for ($try = 0; $try < $tries; ++$try) {
-            $step = $this->advance($second, $this->plan->seconds, 60);
-
-            if ($step === null) {
-                return [null, $work + 60];
-            }
-
-            [$minutes, $second, $steps] = $step;
+            [$minutes, $second, $steps] = $this->advance(value: $second, values: $this->plan->seconds, base: 60);
             $work += $steps;
             $day += intdiv($minuteOfDay + $minutes, 1440);
             $minuteOfDay = ($minuteOfDay + $minutes) % 1440;
 
-            if ($this->fits(intdiv($minuteOfDay, 60), $minuteOfDay % 60, $second)) {
+            if ($this->fits(hour: intdiv($minuteOfDay, 60), minute: $minuteOfDay % 60, second: $second)) {
                 return [$cursor->on($day, $minuteOfDay * 60 + $second), $work];
             }
         }
@@ -158,13 +140,16 @@ final readonly class Stepper
     /**
      * One step of the interval in a unit of $base, or repeated steps until
      * a value of $values when the rule names some: the carry into the
-     * next unit, the new value and the steps taken.
+     * next unit, the new value and the steps taken. Plan keeps only the
+     * values the interval reaches from DTSTART, so one of them comes up
+     * within $base steps; were none to, the walk would go on through
+     * periods with no time, as far as its bound.
      *
      * @param list<int> $values
      *
-     * @return ?array{int, int, int}
+     * @return array{int, int, int}
      */
-    private function advance(int $value, array $values, int $base): ?array
+    private function advance(int $value, array $values, int $base): array
     {
         $interval = $this->plan->interval;
 
@@ -180,11 +165,11 @@ final readonly class Stepper
             $value %= $base;
 
             if (in_array(needle: $value, haystack: $values, strict: true)) {
-                return [$carry, $value, $step];
+                break;
             }
         }
 
-        return null;
+        return [$carry, $value, min($step, $base)];
     }
 
     /** True when a time of day passes BYHOUR, BYMINUTE and BYSECOND; -1 skips a part. */

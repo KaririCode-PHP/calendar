@@ -66,14 +66,14 @@ final readonly class RecurrenceSet
         $found = [];
         $last = null;
 
-        foreach (self::merge($this->rule($from, $to, $budget), $this->additions()) as [$wall, $instant, $id]) {
+        foreach (self::merge($this->rule(from: $from, to: $to, budget: $budget), $this->additions()) as [$wall, $instant, $id]) {
             if ($instant > $to || ($instant === $to && $to > $from)) {
                 break;
             }
 
-            $end = $this->length->end($wall, $instant, $this->clock);
+            $end = $this->length->end(wall: $wall, instant: $instant, clock: $this->clock);
 
-            if ($instant === $last || !self::meets($instant, $end, [$from, $to]) || $excluded->holds($wall, $instant)) {
+            if ($instant === $last || !self::meets(start: $instant, end: $end, window: [$from, $to]) || $excluded->holds($wall, $instant)) {
                 continue;
             }
 
@@ -95,9 +95,9 @@ final readonly class RecurrenceSet
     {
         $start = $this->event->start;
         $instant = $this->clock->lenientInstant($start->wall);
-        $end = $this->length->end($start->wall, $instant, $this->clock);
+        $end = $this->length->end(wall: $start->wall, instant: $instant, clock: $this->clock);
 
-        if (!self::meets($instant, $end, [$from, $to])) {
+        if (!self::meets(start: $instant, end: $end, window: [$from, $to])) {
             return [];
         }
 
@@ -121,13 +121,13 @@ final readonly class RecurrenceSet
             return;
         }
 
-        $bound = Bound::of($rule->until, $start, $this->clock);
+        $bound = Bound::of(until: $rule->until, start: $start, clock: $this->clock);
         $walker = new Walker(Plan::compile($rule, $start->wall));
         $target = $rule->count === null ? $this->clock->wall($from) - $this->length->bound() - Civil::DAY : $start->wall;
         $last = min($this->clock->wall($to) + Civil::DAY, $bound->lastWall);
         $counted = 1;
 
-        foreach ($walker->walls($walker->near($start->wall, $target), $start->wall, $last, $budget) as $wall) {
+        foreach ($walker->walls(cursor: $walker->near($start->wall, $target), startWall: $start->wall, endWall: $last, budget: $budget) as $wall) {
             $instant = $start->isDate ? $this->clock->lenientInstant($wall) : $this->clock->instant($wall);
 
             if ($wall === $start->wall || $instant === null) {

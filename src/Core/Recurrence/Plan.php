@@ -87,8 +87,8 @@ final readonly class Plan
     public static function compile(RecurrenceRule $rule, int $startWall): self
     {
         $frequency = $rule->frequency->rank();
-        [$months, $monthDays, $weekdays] = self::implicitDays($rule, $frequency, $startWall);
-        [$hours, $minutes, $seconds, $empty] = self::clock($rule, $frequency, $startWall);
+        [$months, $monthDays, $weekdays] = self::implicitDays(rule: $rule, frequency: $frequency, startWall: $startWall);
+        [$hours, $minutes, $seconds, $empty] = self::clock(rule: $rule, frequency: $frequency, startWall: $startWall);
         [$plain, $nth] = self::weekdays($rule->byDay);
 
         return new self(
@@ -105,7 +105,7 @@ final readonly class Plan
             minutes: $minutes,
             seconds: $seconds,
             setPositions: $rule->bySetPos,
-            times: $frequency < self::HOURLY ? self::times($hours, $minutes, $seconds) : [],
+            times: $frequency < self::HOURLY ? self::times(hours: $hours, minutes: $minutes, seconds: $seconds) : [],
             nthInMonth: $frequency === self::MONTHLY || ($frequency === self::YEARLY && $months !== []),
             empty: $empty,
         );
@@ -148,9 +148,9 @@ final readonly class Plan
     {
         [, , , $hour, $minute, $second] = Civil::parts($startWall);
         $parts = [
-            self::part($rule->byHour, $hour, [$frequency, self::HOURLY, 24, $rule->interval]),
-            self::part($rule->byMinute, $minute, [$frequency, self::MINUTELY, 60, $rule->interval]),
-            self::part($rule->bySecond, $second, [$frequency, self::SECONDLY, 60, $rule->interval]),
+            self::part(values: $rule->byHour, start: $hour, level: [$frequency, self::HOURLY, 24, $rule->interval]),
+            self::part(values: $rule->byMinute, start: $minute, level: [$frequency, self::MINUTELY, 60, $rule->interval]),
+            self::part(values: $rule->bySecond, start: $second, level: [$frequency, self::SECONDLY, 60, $rule->interval]),
         ];
 
         return [$parts[0] ?? [], $parts[1] ?? [], $parts[2] ?? [], in_array(needle: null, haystack: $parts, strict: true)];

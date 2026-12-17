@@ -40,8 +40,8 @@ final readonly class DayMatcher
 
         return $this->inMonth($month)
             && $this->inWeek($day, $year)
-            && $this->onWeekday($day, $year, $month, $dayOfMonth)
-            && $this->onMonthDay($year, $month, $dayOfMonth)
+            && $this->onWeekday(day: $day, year: $year, month: $month, dayOfMonth: $dayOfMonth)
+            && $this->onMonthDay(year: $year, month: $month, dayOfMonth: $dayOfMonth)
             && $this->onYearDay($day, $year);
     }
 
@@ -80,7 +80,7 @@ final readonly class DayMatcher
 
         [$position, $length] = $plan->nthInMonth
             ? [$dayOfMonth, Civil::monthLength($year, $month)]
-            : [$day - Civil::days($year, 1, 1) + 1, Civil::isLeap($year) ? 366 : 365];
+            : [$day - Civil::days(year: $year, month: 1, day: 1) + 1, Civil::isLeap($year) ? 366 : 365];
 
         return isset($plan->nthWeekdays[Plan::nth(intdiv($position - 1, 7) + 1, $weekday)])
             || isset($plan->nthWeekdays[Plan::nth(-intdiv($length - $position, 7) - 1, $weekday)]);
@@ -101,7 +101,7 @@ final readonly class DayMatcher
             return true;
         }
 
-        $position = $day - Civil::days($year, 1, 1) + 1;
+        $position = $day - Civil::days(year: $year, month: 1, day: 1) + 1;
         $length = Civil::isLeap($year) ? 366 : 365;
 
         return isset($this->plan->yearDays[$position]) || isset($this->plan->yearDays[$position - $length - 1]);
@@ -110,7 +110,7 @@ final readonly class DayMatcher
     /** The first day of week 1 of a year: the WKST day on or before January 4th. */
     private function weekOne(int $year): int
     {
-        $fourth = Civil::days($year, 1, 4);
+        $fourth = Civil::days(year: $year, month: 1, day: 4);
 
         return $fourth - (((Civil::weekday($fourth) - $this->plan->weekStart) % 7) + 7) % 7;
     }

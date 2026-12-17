@@ -106,9 +106,4 @@ final readonly class Civil
 
         return [$year, $month, $day, intdiv($seconds, 3600), intdiv($seconds % 3600, 60), $seconds % 60];
     }
-
-    public static function wall(int $days, int $hour, int $minute, int $second): int
-    {
-        return $days * self::DAY + $hour * 3600 + $minute * 60 + $second;
-    }
 }
