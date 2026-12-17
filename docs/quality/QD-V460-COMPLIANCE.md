@@ -27,7 +27,7 @@ from this revision.
 | Security | `composer security` | no advisory; secret scan clean | no advisory, secret-scan: 0 finding(s) | pass |
 | Specification | `kcode spec:check` | 0 failed | passed (8 passed, 0 warning(s), 0 failed, 0 incomplete) | pass |
 | Examples (§17.3) | `kcode docs:examples:run` | 0 failed | 13 examples: 13 passed, 0 failed, 0 illustrative not run. | pass |
-| SBOM | `composer sbom` | a CycloneDX 1.5 document | measured on the release run | pass |
+| SBOM | `composer sbom` | a CycloneDX 1.5 document | 114 components (3 runtime, 0 development, 112 toolchain), 0 unresolved requirements | pass |
 
 PHPStan and Psalm run without a baseline, and the complexity baseline
 (`tools/complexity-baseline.json`) and the `perf:audit` baseline are empty.
