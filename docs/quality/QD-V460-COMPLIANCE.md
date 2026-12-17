@@ -1,8 +1,8 @@
 # QD-V460-COMPLIANCE: kariricode/calendar
 
 Quality record against KaririCode Specification 4.6.0 (§29.4), written from
-measured runs: the CI run of `main` at `0000000000000000000000000000000000000000`
-(2026-12-17), [run 0](https://github.com/KaririCode-PHP/calendar/actions/runs/0), on PHP 8.4.28 with KaririCode Devkit
+measured runs: the CI run of `main` at `ca1540d6cf5e7da9a08e5561c1e5fe568c374adb`
+(2026-12-17), [run 50069222408](https://github.com/KaririCode-PHP/calendar/actions/runs/50069222408), on PHP 8.4.28 with KaririCode Devkit
 1.8.0 (`kcode.phar`, SHA-256
 `ceb1ad0875cf3ddeea85d073d5339d8b768903a0b3b40a8b9b3ce059338d025d`) and the
 tools locked in `devkit.lock`. The component version is 1.0.0, released
@@ -16,16 +16,16 @@ from this revision.
 
 | Check | Command | Budget | Measured | Result |
 |---|---|---|---|---|
-| Code style | `composer cs-check` | 0 files to fix, @PER-CS3x0 | measured on the release run | pass |
+| Code style | `composer cs-check` | 0 files to fix, @PER-CS3x0 | Found 0 of 76 files to fix | pass |
 | Static analysis | `composer phpstan` | level max, 0 errors, no baseline | no errors | pass |
 | Type coverage | `composer psalm` | error level 1, 0 errors, no baseline | no errors | pass |
-| Complexity | `composer complexity` | §13 budgets | measured on the release run | pass |
-| Algorithmic cost | `kcode perf:audit` | 0 findings outside the baseline | measured on the release run | pass |
+| Complexity | `composer complexity` | §13 budgets | 293 methods within the §13 budgets of the Specification 4.6.0; 0 accepted breaches | pass |
+| Algorithmic cost | `kcode perf:audit` | 0 findings outside the baseline | 52 file(s) in 69 ms, 0 finding(s), 0 accepted by the baseline | pass |
 | Instruction counts | `kcode perf:cachegrind` | the declared benchmarks against their baseline | none declared: the README states no performance number | not applicable |
-| Unit tests | `composer test` | every suite passes, none skipped; failOn* set | measured on the release run | pass |
-| Mutation | `composer mutation` | MSI and covered MSI ≥ 80% | measured on the release run | pass |
+| Unit tests | `composer test` | every suite passes, none skipped; failOn* set | 1064 tests, 156581 assertions | pass |
+| Mutation | `composer mutation` | MSI and covered MSI ≥ 80% | covered-code MSI 99%, mutation code coverage 100%, 27 escaped | pass |
 | Security | `composer security` | no advisory; secret scan clean | no advisory, secret-scan: 0 finding(s) | pass |
-| Specification | `kcode spec:check` | 0 failed | measured on the release run | pass |
+| Specification | `kcode spec:check` | 0 failed | passed (8 passed, 0 warning(s), 0 failed, 0 incomplete) | pass |
 | Examples (§17.3) | `kcode docs:examples:run` | 0 failed | 13 examples: 13 passed, 0 failed, 0 illustrative not run. | pass |
 | SBOM | `composer sbom` | a CycloneDX 1.5 document | measured on the release run | pass |
 
