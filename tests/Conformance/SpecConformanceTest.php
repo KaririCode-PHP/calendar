@@ -574,7 +574,7 @@ final class SpecConformanceTest extends TestCase
         // No QA tool in require-dev: the toolchain comes from devkit.php.
         self::assertNull(self::at($composer, 'require-dev'));
         self::assertSame(
-            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 1], 'spec' => '4.8.1', 'error-code-range' => 'CAL 4900–4999'],
+            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 1], 'spec' => '4.8.1', 'error-code-range' => 'CAL 4900–4999', 'providers' => [\KaririCode\Calendar\Provider\CalendarServiceProvider::class]],
             self::at($composer, 'extra', 'kariricode'),
             '§29.3 G4 and E-044',
         );

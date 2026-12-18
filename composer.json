@@ -60,7 +60,10 @@
                 "level": 1
             },
             "spec": "4.8.1",
-            "error-code-range": "CAL 4900–4999"
+            "error-code-range": "CAL 4900–4999",
+            "providers": [
+                "KaririCode\\Calendar\\Provider\\CalendarServiceProvider"
+            ]
         },
         "branch-alias": {
             "dev-main": "2.x-dev"

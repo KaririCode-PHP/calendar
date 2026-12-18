@@ -418,6 +418,13 @@ echo $container->get(IcsReader::class) instanceof IcsReader ? 'bound' : '?', "\n
 echo $container->get(Expander::class) instanceof Expander ? 'bound' : '?', "\n";     // bound
 ```
 
+kariricode/framework 6.1 boots `CalendarServiceProvider` without being told: the
+package declares it under `extra.kariricode.providers` of its
+composer.json, and `PackageManifest` reads it from the installed
+packages. An application that needs another configuration passes its own
+instance to `PackageManifest::providers()`, which takes the place of the
+declared one.
+
 ## Known limits
 
 - No iTIP or iMIP: METHOD, ATTENDEE and ORGANIZER are left aside, and
