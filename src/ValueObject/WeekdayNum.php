@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Calendar\ValueObject;
 
 use KaririCode\Calendar\Enum\Weekday;
-use KaririCode\Calendar\Exception\InvalidValueException;
+use KaririCode\Calendar\Exception\InvalidRuleException;
 
 // ── ValueObject: WeekdayNum ──────────────────────────────────────────
 // One entry of BYDAY: a weekday, every one or the nth of a period.
@@ -37,14 +37,14 @@ final readonly class WeekdayNum
         public int $ordinal = 0,
     ) {
         if (abs($ordinal) > 53) {
-            throw InvalidValueException::invalidRule('a BYDAY ordinal runs from -53 to 53');
+            throw InvalidRuleException::ordinalOutOfRange();
         }
     }
 
     public static function parse(string $text): self
     {
         if (preg_match('/\A([+-]?)(\d{0,2})(MO|TU|WE|TH|FR|SA|SU)\z/', strtoupper($text), $parts) !== 1 || ($parts[1] !== '' && $parts[2] === '') || $parts[2] === '0' || $parts[2] === '00') {
-            throw InvalidValueException::invalidRule('"' . $text . '" is not a BYDAY value');
+            throw InvalidRuleException::notWeekdayNum();
         }
 
         $ordinal = (int) $parts[2];

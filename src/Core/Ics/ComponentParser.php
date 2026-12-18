@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace KaririCode\Calendar\Core\Ics;
 
 use KaririCode\Calendar\Configuration\CalendarLimits;
-use KaririCode\Calendar\Exception\StreamRejectedException;
+use KaririCode\Calendar\Exception\MalformedLineException;
+use KaririCode\Calendar\Exception\NestingTooDeepException;
+use KaririCode\Calendar\Exception\NotACalendarException;
+use KaririCode\Calendar\Exception\TooManyComponentsException;
+use KaririCode\Calendar\Exception\UnbalancedComponentException;
 
 // ── Core: ComponentParser ────────────────────────────────────────────
 // Content lines into the tree of components they describe.
@@ -44,14 +48,14 @@ final readonly class ComponentParser
     public function parse(array $lines): Component
     {
         if ($lines === []) {
-            throw StreamRejectedException::notACalendar();
+            throw NotACalendarException::noContentLine();
         }
 
         [$index, $count] = [0, 0];
         $root = $this->component(lines: $lines, index: $index, depth: 1, count: $count);
 
         if ($index < count($lines)) {
-            throw StreamRejectedException::notACalendar();
+            throw NotACalendarException::contentAfterEnd();
         }
 
         return $root;
@@ -83,13 +87,13 @@ final readonly class ComponentParser
             if ($line->name === 'END') {
                 return strtoupper($line->value) === $name
                     ? new Component(name: $name, properties: $properties, components: $components, line: $begin->line)
-                    : throw StreamRejectedException::unbalanced($line->line, 'END:' . $line->value . ' does not close ' . $name);
+                    : throw UnbalancedComponentException::wrongEnd($line->line, $name);
             }
 
             $properties[] = $line;
         }
 
-        throw StreamRejectedException::unbalanced($begin->line, $name . ' is not closed');
+        throw UnbalancedComponentException::notClosed($begin->line, $name);
     }
 
     /**
@@ -100,19 +104,19 @@ final readonly class ComponentParser
         $line = ContentLine::parse($text[1], $text[0]);
 
         if ($line->name !== 'BEGIN') {
-            throw StreamRejectedException::unbalanced($line->line, $line->name . ' lies outside any component');
+            throw UnbalancedComponentException::outsideComponent($line->line, $line->name);
         }
 
         if (preg_match('/\A[A-Za-z0-9-]+\z/', $line->value) !== 1) {
-            throw StreamRejectedException::malformedLine($line->line, 'BEGIN names a component');
+            throw MalformedLineException::componentNameExpected($line->line);
         }
 
         if ($count > $this->limits->maxComponents) {
-            throw StreamRejectedException::tooManyComponents($this->limits->maxComponents);
+            throw TooManyComponentsException::beyond($this->limits->maxComponents);
         }
 
         if ($depth > $this->limits->maxDepth) {
-            throw StreamRejectedException::nestingTooDeep($line->line, $this->limits->maxDepth);
+            throw NestingTooDeepException::beyond($line->line, $this->limits->maxDepth);
         }
 
         return $line;

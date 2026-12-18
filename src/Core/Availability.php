@@ -8,7 +8,7 @@ use DateTimeImmutable;
 use DateTimeZone;
 use KaririCode\Calendar\Configuration\CalendarLimits;
 use KaririCode\Calendar\Exception\ExpansionLimitException;
-use KaririCode\Calendar\Exception\InvalidValueException;
+use KaririCode\Calendar\Exception\InvalidRequestException;
 use KaririCode\Calendar\ValueObject\Conflict;
 use KaririCode\Calendar\ValueObject\Occurrence;
 use KaririCode\Calendar\ValueObject\Period;
@@ -84,7 +84,7 @@ final readonly class Availability
         $step = $stepSeconds === 0 ? $lengthSeconds : $stepSeconds;
 
         if ($lengthSeconds < 1 || $step < 1) {
-            throw InvalidValueException::invalidRequest('a slot and its step last at least one second');
+            throw InvalidRequestException::slotTooShort();
         }
 
         $origin = $window->start->getTimestamp();

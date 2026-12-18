@@ -4,6 +4,53 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] — 2026-12-18
+
+Conformance with KaririCode Specification 4.8.1: one final class per
+failure, one named constructor per rule, typed data instead of text, and no
+message that repeats a value the stream or the caller gave (ADR-007). Codes
+and families keep their meaning; the README maps every 1.x factory to its
+2.0 named constructors.
+
+### Changed
+
+- **Breaking:** each `CalendarCode` case has its own final class, whose
+  private constructor fixes the code: 19 classes replace the shared
+  `StreamRejectedException` (4900–4913) and `InvalidValueException` (4920,
+  4940–4942, 4960), which become interfaces of `CalendarException`, so a
+  `catch` of them keeps working. `ExpansionLimitException` and
+  `CalendarConfigurationException` no longer take the code in their
+  constructor.
+- **Breaking:** no named constructor takes the text of its message:
+  `invalidRule($reason)`, `invalidPeriod($reason)`, `invalidEvent($reason)`,
+  `invalidRequest($reason)`, `malformedLine($line, $rule)`,
+  `unbalanced($line, $rule)`, `invalidValue($property, $reason)`,
+  `unsupported($feature)` and `invalidSetting($setting, $rule)` split into
+  84 named constructors in all, one per rule, such as
+  `InvalidRuleException::countWithUntil()` and
+  `MalformedLineException::colonExpected($line, $column)`.
+- **Breaking:** no message repeats a value the stream or the caller gave: a
+  date, a time, a duration, a UID, a TZID, a VERSION, a CALSCALE, a rule
+  part as written (E-047). What varies is typed data on the failure
+  (`$contentLine`, `$column`, `$limit`, `$property`, `$component`, `$part`,
+  `$timeZone`, `$offset`, `$uid`, `$setting`, …); a TZID that is not UTF-8 is
+  not kept.
+- Texts that joined two rules are two rules each: a stream that is not
+  UTF-8 or holds a NUL byte, a rule part repeated or unknown, a time zone
+  the stream defines with an offset beyond a day or transitions out of
+  order, two events with one UID with or without a recurrence id. An
+  INTERVAL or a COUNT out of range names its range.
+- A DURATION or a DATE-TIME property that does not parse, and an UNTIL that
+  does not, keep the refusal of `Duration` or `Moment` as their previous
+  exception.
+- Tests carry `#[Test]` and no `test` prefix (§19.8); `ExceptionShapeTest`
+  and `TestNamesTest` check §8.4 and §19.8, and `NamedConstructorsTest` the
+  code, the message and the data of every named constructor.
+
+### Added
+
+- Devkit 1.9.0 in CI, pinned by its SHA-256.
+
 ## [1.0.0] — 2026-12-17
 
 The first release: the iCalendar core of the ecosystem, with recurrence

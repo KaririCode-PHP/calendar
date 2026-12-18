@@ -4,7 +4,8 @@
 
 | Version | Supported |
 |---|---|
-| 1.x | yes |
+| 2.x | yes |
+| 1.x | no |
 
 ## Reporting a vulnerability
 
@@ -56,7 +57,7 @@ is summarized here; the authoritative wording is in
 | V5.2.1 files are accepted only at a size the application can process | 1 | `maxBytes`, `maxLineBytes`, `maxComponents`, `maxDepth` | limit the upload or the download before the bytes reach the reader | `IcsReaderTest`, `CalendarLimitsTest` |
 | V15.1.3 resource-demanding functionality is documented with its defences | 2 | the expansion, the reading of VTIMEZONE, slots and conflicts, with their limits ([ADR-002](docs/adr/ADR-002-recurrence-on-the-wall-clock.md), [ADR-003](docs/adr/ADR-003-reading-and-writing-icalendar-streams.md)) | document the endpoints that call them | this file, README "Resource limits" |
 | V15.2.2 defences against loss of availability from such functionality | 2 | a budget of steps and of occurrences per call, shared by every rule it walks | lower the limits for untrusted calendars; time out the request | `ExpanderTest`, `WalkerTest`, `AvailabilityTest` |
-| V16.5.1 a generic message on errors the consumer sees | 2 | codes and messages for developers, values from the stream quoted and escaped | show the user a message of your own; log the exception | `ExceptionTest` |
+| V16.5.1 a generic message on errors the consumer sees | 2 | codes and messages for developers that name the rule, never a value of the stream or of the caller; the value is typed data on the exception (ADR-007) | show the user a message of your own; log the exception | `NamedConstructorsTest`, `ExceptionShapeTest` |
 
 ## Supply chain
 
@@ -69,5 +70,5 @@ is summarized here; the authoritative wording is in
   artifact.
 - CI installs kcode with a verified checksum, pins every action by its full
   commit SHA, and runs the dependency review on pull requests.
-- Release tags are created and signed by the maintainer (Specification 4.6
+- Release tags are created and signed by the maintainer (Specification 4.8
   §32.2).

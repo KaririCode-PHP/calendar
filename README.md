@@ -6,6 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%201-blue)](SECURITY.md)
+[![Spec](https://img.shields.io/badge/Spec-4.8.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.8.1)
 
 iCalendar (RFC 5545) for PHP 8.4: events and recurrence rules expanded across time zones, `.ics` reading and writing, free/busy, open slots and scheduling conflicts.
 
@@ -36,6 +37,7 @@ limits, and every refusal an exception with its own code.
 - [Architecture](#architecture)
 - [Ecosystem](#ecosystem)
 - [Errors](#errors)
+- [Upgrading from 1.x](#upgrading-from-1x)
 - [Conformance](#conformance)
 - [Compatibility](#compatibility)
 - [Development](#development)
@@ -440,12 +442,12 @@ with their reasons.
 | `src/Configuration` | 1 | `CalendarLimits` |
 | `src/ValueObject` | 10 | `Calendar`, `Event`, `Moment`, `TimeZone`, `RecurrenceRule`, `WeekdayNum`, `Duration`, `Period`, `Occurrence`, `Conflict` |
 | `src/Enum` | 4 | `Frequency`, `Weekday`, `EventStatus`, `Transparency` |
-| `src/Exception` | 6 | `CalendarCode`, `CalendarException` and four exceptions |
+| `src/Exception` | 25 | `CalendarCode`, `CalendarException`, the interfaces `StreamRejectedException` and `InvalidValueException`, and one final exception per failure |
 | `src/Contract` | 2 | `EventSource`, `EventStore` |
 | `src/Provider` | 1 | `CalendarServiceProvider` |
 
 Details: [docs/README.md](docs/README.md). Quality gates and measured
-results: [QD-V460](docs/quality/QD-V460-COMPLIANCE.md). Working on the
+results: [QD-V480](docs/quality/QD-V480-COMPLIANCE.md). Working on the
 package: [CONTRIBUTING.md](CONTRIBUTING.md). Security policy:
 [SECURITY.md](SECURITY.md).
 
@@ -469,63 +471,103 @@ between calls and needs no framework.
 Codes come from block 4900–4999, which `CODE-BLOCKS.md` of
 `kariricode/exception` registers for kariricode/calendar under the prefix
 CAL. `$e->errorCode` is the `CalendarCode` case and `getCode()` its
-integer. Messages start with `[CAL_49xx]` and name the rule that failed; a
-value they take from the stream is quoted and escaped. Every exception
-implements `CalendarException` and extends the kariricode/exception base of
-its family ([ADR-006](docs/adr/ADR-006-exceptions-and-the-cal-code-block.md)):
-`StreamRejectedException` (Protocol) for a stream that cannot be read,
-`InvalidValueException` (Validation) for a value that breaks a rule,
-`ExpansionLimitException` (ResourceExhausted) for an expansion past its
-budget, and `CalendarConfigurationException` (Configuration) for a limit.
+integer. Messages start with `[CAL_49xx]` and name the rule that failed,
+the limits of the package, the number of a content line and the names RFC
+5545 gives properties, components and rule parts; never a value the stream
+or the caller gave (Specification E-047). Every failure is one final class,
+whose private constructor fixes its code, on the kariricode/exception base
+of its family; each named constructor states one rule, and what varies is
+typed data on the failure (`$contentLine`, `$column`, `$limit`, `$property`,
+`$component`, `$part`, `$timeZone`, `$uid`, `$setting`, …). Every exception
+implements `CalendarException`; `StreamRejectedException` takes the
+failures of a stream that cannot be read and `InvalidValueException` those
+of a value that breaks a rule
+([ADR-006](docs/adr/ADR-006-exceptions-and-the-cal-code-block.md),
+[ADR-007](docs/adr/ADR-007-one-class-per-failure.md)).
 
-| Code | `CalendarCode` case | Meaning |
-|---|---|---|
-| CAL_4900 | `EmptyStream` | the stream is empty |
-| CAL_4901 | `StreamTooLarge` | larger than `maxBytes` |
-| CAL_4902 | `InvalidEncoding` | not UTF-8, or a NUL byte |
-| CAL_4903 | `MalformedLine` | a content line out of the grammar of §3.1 |
-| CAL_4904 | `LineTooLong` | an unfolded line longer than `maxLineBytes` |
-| CAL_4905 | `UnbalancedComponent` | a BEGIN without END, an END that closes another, a property outside |
-| CAL_4906 | `TooManyComponents` | more than `maxComponents` |
-| CAL_4907 | `NestingTooDeep` | deeper than `maxDepth` |
-| CAL_4908 | `MissingProperty` | a required property absent: VERSION, UID, DTSTART, TZID… |
-| CAL_4909 | `DuplicateProperty` | a property that may appear once appears twice |
-| CAL_4910 | `InvalidPropertyValue` | a value that does not parse |
-| CAL_4911 | `UnsupportedVersion` | VERSION other than 2.0 |
-| CAL_4912 | `UnsupportedFeature` | EXRULE, RDATE of type PERIOD, RANGE, another CALSCALE |
-| CAL_4913 | `NotACalendar` | not exactly one VCALENDAR |
-| CAL_4920 | `InvalidRule` | a recurrence rule RFC 5545 forbids |
-| CAL_4921 | `ExpansionLimit` | past `maxSteps` or `maxOccurrences` |
-| CAL_4940 | `InvalidPeriod` | a period, a date, a time or a duration out of its range |
-| CAL_4941 | `UnknownTimeZone` | a TZID neither in the IANA database nor defined by the stream, or one that is not UTF-8 |
-| CAL_4942 | `InvalidEvent` | an event that breaks a rule: its UID, its text, its end, its additions |
-| CAL_4960 | `InvalidRequest` | a scheduling request out of its rules |
-| CAL_4980 | `InvalidSetting` | a limit out of its range |
+| Code | `CalendarCode` case | Exception (family) | Named constructors | Meaning |
+|---|---|---|---|---|
+| CAL_4900 | `EmptyStream` | `EmptyStreamException` (Protocol) | `noContent` | the stream is empty |
+| CAL_4901 | `StreamTooLarge` | `StreamTooLargeException` (Protocol) | `beyond` | larger than `maxBytes` |
+| CAL_4902 | `InvalidEncoding` | `InvalidEncodingException` (Protocol) | `notUtf8`, `holdsNul` | not UTF-8, or a NUL byte |
+| CAL_4903 | `MalformedLine` | `MalformedLineException` (Protocol) | `startsFolded`, `controlCharacter`, `nameExpected`, `equalsExpected`, `colonExpected`, `componentNameExpected` | a content line out of the grammar of §3.1 |
+| CAL_4904 | `LineTooLong` | `LineTooLongException` (Protocol) | `beyond` | an unfolded line longer than `maxLineBytes` |
+| CAL_4905 | `UnbalancedComponent` | `UnbalancedComponentException` (Protocol) | `wrongEnd`, `notClosed`, `outsideComponent` | a BEGIN without END, an END that closes another, a property outside |
+| CAL_4906 | `TooManyComponents` | `TooManyComponentsException` (Protocol) | `beyond` | more than `maxComponents` |
+| CAL_4907 | `NestingTooDeep` | `NestingTooDeepException` (Protocol) | `beyond` | deeper than `maxDepth` |
+| CAL_4908 | `MissingProperty` | `MissingPropertyException` (Protocol) | `in`, `noObservance` | a required property absent: VERSION, UID, DTSTART, TZID… |
+| CAL_4909 | `DuplicateProperty` | `DuplicatePropertyException` (Protocol) | `in` | a property that may appear once appears twice |
+| CAL_4910 | `InvalidPropertyValue` | `InvalidPropertyValueException` (Protocol) | `notInteger`, `notUtcOffset`, `notDuration`, `notOneMoment`, `notMomentType`, `notMomentText`, `typeMismatch`, `unknownStatus`, `unknownTransparency` | a value that does not parse |
+| CAL_4911 | `UnsupportedVersion` | `UnsupportedVersionException` (Protocol) | `notRfc5545` | VERSION other than 2.0 |
+| CAL_4912 | `UnsupportedFeature` | `UnsupportedFeatureException` (Protocol) | `periodValues`, `calendarScale`, `exrule`, `rangedRecurrenceId` | EXRULE, RDATE of type PERIOD, RANGE, another CALSCALE |
+| CAL_4913 | `NotACalendar` | `NotACalendarException` (Protocol) | `noContentLine`, `contentAfterEnd`, `otherRoot` | not exactly one VCALENDAR |
+| CAL_4920 | `InvalidRule` | `InvalidRuleException` (Validation) | `frequencyMissing`, `unknownFrequency`, `unknownWeekStart`, `notPositiveInteger`, `outOfRange`, `outOfRangeOrZero`, `countWithUntil`, `ordinalDayFrequency`, `monthDayWeekly`, `yearDayFrequency`, `weekNoNotYearly`, `bySetPosAlone`, `notNameValue`, `repeatedPart`, `unknownPart`, `notIntegerList`, `untilNotMoment`, `ordinalOutOfRange`, `notWeekdayNum` | a recurrence rule RFC 5545 forbids |
+| CAL_4921 | `ExpansionLimit` | `ExpansionLimitException` (ResourceExhausted) | `occurrences`, `iterations` | past `maxSteps` or `maxOccurrences` |
+| CAL_4940 | `InvalidPeriod` | `InvalidPeriodException` (Validation) | `durationOutOfRange`, `notDuration`, `endsBeforeStart`, `occurrenceEndsBeforeStart`, `notADate`, `notMomentText`, `notTimeOfDay`, `yearOutOfRange` | a period, a date, a time or a duration out of its range |
+| CAL_4941 | `UnknownTimeZone` | `UnknownTimeZoneException` (Validation) | `notInDatabase`, `offsetOutOfRange`, `idNotUtf8`, `definedOffsetOutOfRange`, `transitionsOutOfOrder` | a TZID neither in the IANA database nor defined by the stream, or one that is not UTF-8 |
+| CAL_4942 | `InvalidEvent` | `InvalidEventException` (Validation) | `productIdNotText`, `sharedUid`, `sharedRecurrence`, `uidNotText`, `textNotUtf8`, `negativeSequence`, `endAndDuration`, `allDayPartOfDay`, `endOfAnotherKind`, `endBeforeStart`, `additionOfAnotherKind`, `allDayExcludesTimes` | an event that breaks a rule: its UID, its text, its end, its additions |
+| CAL_4960 | `InvalidRequest` | `InvalidRequestException` (Validation) | `slotTooShort` | a scheduling request out of its rules |
+| CAL_4980 | `InvalidSetting` | `CalendarConfigurationException` (Configuration) | `outOfRange` | a limit out of its range |
 
 ```php
 use KaririCode\Calendar\Core\Ics\IcsReader;
 use KaririCode\Calendar\Exception\CalendarCode;
 use KaririCode\Calendar\Exception\CalendarException;
 use KaririCode\Calendar\Exception\StreamRejectedException;
+use KaririCode\Calendar\Exception\UnsupportedVersionException;
 
 try {
     (new IcsReader())->read("BEGIN:VCALENDAR\r\nVERSION:1.0\r\nEND:VCALENDAR\r\n");
 } catch (CalendarException $e) {
-    echo $e->getMessage(), "\n";   // [CAL_4911] The calendar has VERSION "1.0"; only "2.0" (RFC 5545) is read.
+    echo $e->getMessage(), "\n";   // [CAL_4911] The calendar has a VERSION other than "2.0"; only RFC 5545 is read.
     var_dump($e instanceof StreamRejectedException, $e->errorCode === CalendarCode::UnsupportedVersion);   // bool(true) bool(true)
+    var_dump($e instanceof UnsupportedVersionException ? $e->version : null);   // string(3) "1.0"
 }
 ```
 
+## Upgrading from 1.x
+
+2.0.0 keeps the codes, the families and the meaning of every failure, and
+`catch` of the four names of 1.x keeps working: `StreamRejectedException`
+and `InvalidValueException` are now interfaces of their blocks. What
+changes is how a failure is built: the named constructors of 1.x are gone,
+each code has its own final class, and no message repeats a value the
+stream or the caller gave ([ADR-007](docs/adr/ADR-007-one-class-per-failure.md)).
+
+| 1.x | 2.0 |
+|---|---|
+| `StreamRejectedException::empty()` | `EmptyStreamException::noContent()` |
+| `StreamRejectedException::tooLarge($limit)` | `StreamTooLargeException::beyond($limit)` |
+| `StreamRejectedException::encoding()` | `InvalidEncodingException::notUtf8()`, `holdsNul()` |
+| `StreamRejectedException::malformedLine($line, $rule)` | `MalformedLineException::startsFolded()`, `controlCharacter()`, `nameExpected()`, `equalsExpected()`, `colonExpected()`, `componentNameExpected()` |
+| `StreamRejectedException::lineTooLong($line, $limit)` | `LineTooLongException::beyond($line, $limit)` |
+| `StreamRejectedException::unbalanced($line, $rule)` | `UnbalancedComponentException::wrongEnd()`, `notClosed()`, `outsideComponent()` |
+| `StreamRejectedException::tooManyComponents($limit)` | `TooManyComponentsException::beyond($limit)` |
+| `StreamRejectedException::nestingTooDeep($line, $limit)` | `NestingTooDeepException::beyond($line, $limit)` |
+| `StreamRejectedException::missingProperty($property, $component)` | `MissingPropertyException::in($property, $component)`, `noObservance()` |
+| `StreamRejectedException::duplicateProperty($property, $component)` | `DuplicatePropertyException::in($property, $component)` |
+| `StreamRejectedException::invalidValue($property, $reason)` | `InvalidPropertyValueException::notInteger()`, `notUtcOffset()`, `notDuration()`, `notOneMoment()`, `notMomentType()`, `notMomentText()`, `typeMismatch()`, `unknownStatus()`, `unknownTransparency()` |
+| `StreamRejectedException::unsupportedVersion($version)` | `UnsupportedVersionException::notRfc5545($version)` |
+| `StreamRejectedException::unsupported($feature)` | `UnsupportedFeatureException::periodValues()`, `calendarScale()`, `exrule()`, `rangedRecurrenceId()` |
+| `StreamRejectedException::notACalendar()` | `NotACalendarException::noContentLine()`, `contentAfterEnd()`, `otherRoot()` |
+| `InvalidValueException::invalidRule($reason)` | the 19 named constructors of `InvalidRuleException` |
+| `InvalidValueException::invalidPeriod($reason)` | the 8 named constructors of `InvalidPeriodException` |
+| `InvalidValueException::unknownTimeZone($id)` | `UnknownTimeZoneException::notInDatabase()`, `offsetOutOfRange()`, `idNotUtf8()`, `definedOffsetOutOfRange()`, `transitionsOutOfOrder()` |
+| `InvalidValueException::invalidEvent($reason)` | the 12 named constructors of `InvalidEventException` |
+| `InvalidValueException::invalidRequest($reason)` | `InvalidRequestException::slotTooShort()` |
+| `ExpansionLimitException::occurrences()`, `iterations()` | unchanged; the budget is `$limit` |
+| `CalendarConfigurationException::invalidSetting($setting, $rule)` | `CalendarConfigurationException::outOfRange($setting, $maximum)` |
+
 ## Conformance
 
-This revision declares KaririCode Specification 4.6.0, ARFA 1.3 level 1 and
+This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and
 ASVS 5.0 level 1 (`composer.json`, `extra.kariricode`). Its quality record,
 measured on the CI run of the revision, is
-[QD-V460-COMPLIANCE](docs/quality/QD-V460-COMPLIANCE.md).
+[QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md).
 
 | Standard | Declared in `composer.json` |
 |---|---|
-| KaririCode Specification | 4.6.0 |
+| KaririCode Specification | 4.8.1 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 1 |
 | Error codes | CAL 4900–4999 |
@@ -538,10 +580,10 @@ requirements the package touches, with the tests behind them:
 
 ## Compatibility
 
-The 28 `@api` types are covered: within 1.x, a release does not remove or
+The 47 `@api` types are covered: within 2.x, a release does not remove or
 rename a type, a public method, a public property, a constant or an enum
 case, and does not change a signature in a way that breaks a caller
-(KaririCode Specification 4.6 §32.3). The promise also covers the codes of
+(KaririCode Specification 4.8 §32.3). The promise also covers the codes of
 `CalendarCode` and the defaults of `CalendarLimits`, which a release may
 only make stricter in a major version. Message texts are not part of it;
 the 24 types of `Core\Recurrence`, the helpers of `Core\Ics` and
@@ -552,7 +594,7 @@ the 24 types of `Core\Recurrence`, the helpers of `Core\Ics` and
 The tools come from [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit)
 (`kcode`): `devkit.php` pins them, `devkit.lock` locks what they install,
 and they run the configs committed at the root; `require-dev` is empty.
-Install kcode 1.8.0 once, on PHP 8.4, then:
+Install kcode 1.9.0 once, on PHP 8.4, then:
 
 ```bash
 composer install    # the runtime, from composer.lock
@@ -582,8 +624,9 @@ the exports of `tests/Fixture/Ics`.
 
 ## Documentation
 
-- [SPEC-001: kariricode/calendar 1.0.0](docs/spec/SPEC-001-calendar.md)
-- [Architecture decision records](docs/adr) (6)
+- [SPEC-001: kariricode/calendar 2.0.0](docs/spec/SPEC-001-calendar.md)
+- [Architecture decision records](docs/adr) (7)
+- [QD-V480-COMPLIANCE: kariricode/calendar](docs/quality/QD-V480-COMPLIANCE.md)
 - [QD-V460-COMPLIANCE: kariricode/calendar](docs/quality/QD-V460-COMPLIANCE.md)
 - [KaririCode\Calendar — Documentation](docs/README.md)
 

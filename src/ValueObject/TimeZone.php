@@ -6,7 +6,7 @@ namespace KaririCode\Calendar\ValueObject;
 
 use DateTimeImmutable;
 use DateTimeZone;
-use KaririCode\Calendar\Exception\InvalidValueException;
+use KaririCode\Calendar\Exception\UnknownTimeZoneException;
 
 // ── ValueObject: TimeZone ────────────────────────────────────────────
 // The rules that turn a wall-clock time into an instant.
@@ -83,7 +83,7 @@ final readonly class TimeZone
         $canonical = self::canonical($id);
 
         if ($canonical === null || $canonical === '') {
-            throw InvalidValueException::unknownTimeZone($id);
+            throw UnknownTimeZoneException::notInDatabase($id);
         }
 
         return new self(id: $canonical, kind: self::KIND_NAMED, offset: 0, transitions: [], database: new DateTimeZone($canonical));
@@ -93,7 +93,7 @@ final readonly class TimeZone
     public static function fixed(int $offset): self
     {
         if (abs($offset) > self::MAX_OFFSET) {
-            throw InvalidValueException::unknownTimeZone(sprintf('UTC%+d seconds', $offset));
+            throw UnknownTimeZoneException::offsetOutOfRange($offset);
         }
 
         return new self(id: 'UTC' . self::formatOffset($offset), kind: self::KIND_FIXED, offset: $offset, transitions: [], database: null);
@@ -108,14 +108,18 @@ final readonly class TimeZone
     public static function defined(string $id, int $initialOffset, array $transitions): self
     {
         if (!mb_check_encoding($id, 'UTF-8')) {
-            throw InvalidValueException::unknownTimeZone(mb_scrub($id, 'UTF-8'));
+            throw UnknownTimeZoneException::idNotUtf8();
         }
 
         $previous = PHP_INT_MIN;
 
         foreach ([[PHP_INT_MIN, $initialOffset], ...$transitions] as [$instant, $offset]) {
-            if (abs($offset) > self::MAX_OFFSET || $instant < $previous) {
-                throw InvalidValueException::unknownTimeZone($id);
+            if (abs($offset) > self::MAX_OFFSET) {
+                throw UnknownTimeZoneException::definedOffsetOutOfRange($id);
+            }
+
+            if ($instant < $previous) {
+                throw UnknownTimeZoneException::transitionsOutOfOrder($id);
             }
 
             $previous = $instant;

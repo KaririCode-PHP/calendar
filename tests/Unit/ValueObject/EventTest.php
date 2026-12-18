@@ -7,7 +7,8 @@ namespace KaririCode\Calendar\Tests\Unit\ValueObject;
 use DateTimeImmutable;
 use KaririCode\Calendar\Enum\EventStatus;
 use KaririCode\Calendar\Enum\Transparency;
-use KaririCode\Calendar\Exception\InvalidValueException;
+use KaririCode\Calendar\Exception\InvalidEventException;
+use KaririCode\Calendar\Exception\InvalidPeriodException;
 use KaririCode\Calendar\Tests\Support\Ics;
 use KaririCode\Calendar\ValueObject\Calendar;
 use KaririCode\Calendar\ValueObject\Conflict;
@@ -72,7 +73,7 @@ final class EventTest extends TestCase
     #[DataProvider('invalidEvents')]
     public function anEventOutOfTheRulesIsRefused(callable $build, string $reason): void
     {
-        $this->expectException(InvalidValueException::class);
+        $this->expectException(InvalidEventException::class);
         $this->expectExceptionMessage('[CAL_4942] The event is not valid: ' . $reason . '.');
 
         $build();
@@ -98,17 +99,18 @@ final class EventTest extends TestCase
         yield 'a negative SEQUENCE' => [static fn(): Event => new Event(uid: 'a', start: $start, sequence: -1), 'SEQUENCE is not negative'];
         yield 'an end with a duration' => [static fn(): Event => new Event(uid: 'a', start: $start, end: $start, duration: new Duration(seconds: 60)), 'DTEND and DURATION exclude each other'];
         yield 'hours on an all-day event' => [static fn(): Event => new Event(uid: 'a', start: $date, duration: new Duration(days: 1, seconds: 60)), 'an all-day event lasts whole days'];
-        yield 'a date end of a timed event' => [static fn(): Event => new Event(uid: 'a', start: $start, end: $date), 'DTEND is a date and DTSTART a time with a zone'];
-        yield 'a floating end of a zoned event' => [static fn(): Event => new Event(uid: 'a', start: $start, end: Moment::parse('20261221T100000')), 'DTEND is a floating time and DTSTART a time with a zone'];
-        yield 'a timed end of an all-day event' => [static fn(): Event => new Event(uid: 'a', start: $date, end: $start), 'DTEND is a time with a zone and DTSTART a date'];
+        yield 'a date end of a timed event' => [static fn(): Event => new Event(uid: 'a', start: $start, end: $date), 'DTEND and DTSTART are both dates, both floating times or both times with a zone'];
+        yield 'a floating end of a zoned event' => [static fn(): Event => new Event(uid: 'a', start: $start, end: Moment::parse('20261221T100000')), 'DTEND and DTSTART are both dates, both floating times or both times with a zone'];
+        yield 'a timed end of an all-day event' => [static fn(): Event => new Event(uid: 'a', start: $date, end: $start), 'DTEND and DTSTART are both dates, both floating times or both times with a zone'];
+        yield 'a floating end of an all-day event' => [static fn(): Event => new Event(uid: 'a', start: $date, end: Moment::parse('20261222T100000')), 'DTEND and DTSTART are both dates, both floating times or both times with a zone'];
         yield 'an end before the start' => [static fn(): Event => new Event(uid: 'a', start: $start, end: Moment::parse('20261221T085959Z')), 'DTEND comes before DTSTART'];
         yield 'a floating end before a floating start' => [static fn(): Event => new Event(uid: 'a', start: Moment::parse('20261221T090000'), end: Moment::parse('20261221T080000')), 'DTEND comes before DTSTART'];
         yield 'a date end before a date start' => [static fn(): Event => new Event(uid: 'a', start: $date, end: Moment::parse('20261220')), 'DTEND comes before DTSTART'];
-        yield 'a date RDATE on a timed event' => [static fn(): Event => new Event(uid: 'a', start: $start, additions: [$date]), 'an RDATE is a date and DTSTART a time with a zone'];
-        yield 'a timed RDATE on an all-day event' => [static fn(): Event => new Event(uid: 'a', start: $date, additions: [$start]), 'an RDATE is a time with a zone and DTSTART a date'];
+        yield 'a date RDATE on a timed event' => [static fn(): Event => new Event(uid: 'a', start: $start, additions: [$date]), 'RDATE and DTSTART are both dates or both times'];
+        yield 'a timed RDATE on an all-day event' => [static fn(): Event => new Event(uid: 'a', start: $date, additions: [$start]), 'RDATE and DTSTART are both dates or both times'];
         yield 'a timed EXDATE on an all-day event' => [static fn(): Event => new Event(uid: 'a', start: $date, exclusions: [$start]), 'an all-day event excludes dates, not times'];
-        yield 'two events with one UID' => [static fn(): Calendar => new Calendar(events: [new Event(uid: 'a', start: $start), new Event(uid: 'a', start: $date)]), 'two events share the UID a'];
-        yield 'two overrides of one instance' => [static fn(): Calendar => new Calendar(events: [new Event(uid: 'a', start: $start, recurrenceId: $start), new Event(uid: 'a', start: $date, recurrenceId: Ics::at('2026-12-21 04:00'))]), 'two events share the UID a and the recurrence id'];
+        yield 'two events with one UID' => [static fn(): Calendar => new Calendar(events: [new Event(uid: 'a', start: $start), new Event(uid: 'a', start: $date)]), 'two events share a UID'];
+        yield 'two overrides of one instance' => [static fn(): Calendar => new Calendar(events: [new Event(uid: 'a', start: $start, recurrenceId: $start), new Event(uid: 'a', start: $date, recurrenceId: Ics::at('2026-12-21 04:00'))]), 'two events share a UID and a recurrence id'];
         yield 'an empty PRODID' => [static fn(): Calendar => new Calendar(productId: ''), 'PRODID is UTF-8 text without control characters'];
         yield 'a PRODID with a new line' => [static fn(): Calendar => new Calendar(productId: "a\r\nb"), 'PRODID is UTF-8 text without control characters'];
         yield 'a PRODID that is not UTF-8' => [static fn(): Calendar => new Calendar(productId: "-//\xC3(//EN"), 'PRODID is UTF-8 text without control characters'];
@@ -163,8 +165,8 @@ final class EventTest extends TestCase
         self::assertFalse((new Occurrence(event: $event, start: new DateTimeImmutable('@100'), end: new DateTimeImmutable('@100')))->isBusy(), 'an instant takes no time');
         self::assertFalse((new Occurrence(event: new Event(uid: 'b', start: Moment::parse('20261221'), transparency: Transparency::Transparent), start: new DateTimeImmutable('@100'), end: new DateTimeImmutable('@200')))->isBusy());
 
-        $this->expectException(InvalidValueException::class);
-        $this->expectExceptionMessage('an occurrence ends before it starts');
+        $this->expectException(InvalidPeriodException::class);
+        $this->expectExceptionMessage('[CAL_4940] The period is not valid: an occurrence ends before it starts.');
         new Occurrence(event: $event, start: new DateTimeImmutable('@200'), end: new DateTimeImmutable('@100'));
     }
 

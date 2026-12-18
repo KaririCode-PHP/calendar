@@ -6,7 +6,7 @@ namespace KaririCode\Calendar\Tests\Unit\ValueObject;
 
 use DateTimeImmutable;
 use DateTimeZone;
-use KaririCode\Calendar\Exception\InvalidValueException;
+use KaririCode\Calendar\Exception\InvalidPeriodException;
 use KaririCode\Calendar\ValueObject\Moment;
 use KaririCode\Calendar\ValueObject\TimeZone;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -72,27 +72,30 @@ final class MomentTest extends TestCase
 
     #[Test]
     #[DataProvider('malformed')]
-    public function textOutOfTheGrammarIsRefused(string $text): void
+    public function textOutOfTheGrammarIsRefused(string $text, string $rule): void
     {
-        $this->expectException(InvalidValueException::class);
-        $this->expectExceptionMessage('"' . strtr($text, ["\n" => '\n']) . '"');
+        $this->expectException(InvalidPeriodException::class);
+        $this->expectExceptionMessage('[CAL_4940] The period is not valid: ' . $rule . '.');
 
         Moment::parse($text);
     }
 
     /**
-     * @return iterable<string, array{string}>
+     * @return iterable<string, array{string, string}>
      */
     public static function malformed(): iterable
     {
-        yield 'separators' => ['2026-12-21'];
-        yield 'a short time' => ['20261221T0900'];
-        yield 'a trailing new line' => ["20261221\n"];
-        yield 'hour 24' => ['20261221T240000'];
-        yield 'minute 60' => ['20261221T096000'];
-        yield 'leap second' => ['20261221T235960'];
-        yield 'an offset' => ['20261221T090000-0300'];
-        yield 'lowercase z' => ['20261221T090000z'];
+        $grammar = 'the text is neither DATE nor DATE-TIME (RFC 5545 §3.3.4, §3.3.5)';
+        $clock = 'the text names no time of day';
+
+        yield 'separators' => ['2026-12-21', $grammar];
+        yield 'a short time' => ['20261221T0900', $grammar];
+        yield 'a trailing new line' => ["20261221\n", $grammar];
+        yield 'hour 24' => ['20261221T240000', $clock];
+        yield 'minute 60' => ['20261221T096000', $clock];
+        yield 'leap second' => ['20261221T235960', $clock];
+        yield 'an offset' => ['20261221T090000-0300', $grammar];
+        yield 'lowercase z' => ['20261221T090000z', $grammar];
     }
 
     #[Test]
@@ -102,8 +105,8 @@ final class MomentTest extends TestCase
             try {
                 Moment::parse($text);
                 self::fail($text);
-            } catch (InvalidValueException $error) {
-                self::assertStringContainsString('is not a date', $error->getMessage());
+            } catch (InvalidPeriodException $error) {
+                self::assertSame('[CAL_4940] The period is not valid: the year, the month and the day name no date of the calendar.', $error->getMessage());
             }
         }
 
@@ -120,8 +123,8 @@ final class MomentTest extends TestCase
             try {
                 Moment::local($wall, TimeZone::floating());
                 self::fail((string) $wall);
-            } catch (InvalidValueException $error) {
-                self::assertStringContainsString('the year 1 to the year 9999', $error->getMessage());
+            } catch (InvalidPeriodException $error) {
+                self::assertSame('[CAL_4940] The period is not valid: times run from the year 1 to the year 9999.', $error->getMessage());
             }
         }
     }

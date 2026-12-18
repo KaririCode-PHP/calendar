@@ -6,6 +6,7 @@ namespace KaririCode\Calendar\ValueObject;
 
 use KaririCode\Calendar\Enum\Frequency;
 use KaririCode\Calendar\Enum\Weekday;
+use KaririCode\Calendar\Exception\InvalidRuleException;
 use KaririCode\Calendar\Exception\InvalidValueException;
 
 // ── ValueObject: RecurrenceRule ──────────────────────────────────────
@@ -91,11 +92,11 @@ final readonly class RecurrenceRule
         $parts = self::parts(strtoupper(trim($text)));
 
         if (!isset($parts['FREQ'])) {
-            throw InvalidValueException::invalidRule('FREQ is required');
+            throw InvalidRuleException::frequencyMissing();
         }
 
         return new self(
-            frequency: Frequency::tryFrom($parts['FREQ']) ?? throw InvalidValueException::invalidRule('FREQ=' . $parts['FREQ'] . ' is not a frequency'),
+            frequency: Frequency::tryFrom($parts['FREQ']) ?? throw InvalidRuleException::unknownFrequency(),
             interval: isset($parts['INTERVAL']) ? self::number('INTERVAL', $parts['INTERVAL']) : 1,
             count: isset($parts['COUNT']) ? self::number('COUNT', $parts['COUNT']) : null,
             until: isset($parts['UNTIL']) ? self::until($parts['UNTIL']) : null,
@@ -108,7 +109,7 @@ final readonly class RecurrenceRule
             byWeekNo: self::integers('BYWEEKNO', $parts),
             byMonth: self::integers('BYMONTH', $parts),
             bySetPos: self::integers('BYSETPOS', $parts),
-            weekStart: isset($parts['WKST']) ? Weekday::tryFrom($parts['WKST']) ?? throw InvalidValueException::invalidRule('WKST=' . $parts['WKST'] . ' is not a weekday') : Weekday::Monday,
+            weekStart: isset($parts['WKST']) ? Weekday::tryFrom($parts['WKST']) ?? throw InvalidRuleException::unknownWeekStart() : Weekday::Monday,
         );
     }
 
@@ -141,15 +142,15 @@ final readonly class RecurrenceRule
     private function checkBounds(): void
     {
         if ($this->interval < 1 || $this->interval > self::MAX_NUMBER) {
-            throw InvalidValueException::invalidRule('INTERVAL is a positive integer');
+            throw InvalidRuleException::outOfRange(part: 'INTERVAL', low: 1, high: self::MAX_NUMBER);
         }
 
         if ($this->count !== null && ($this->count < 1 || $this->count > self::MAX_NUMBER)) {
-            throw InvalidValueException::invalidRule('COUNT is a positive integer');
+            throw InvalidRuleException::outOfRange(part: 'COUNT', low: 1, high: self::MAX_NUMBER);
         }
 
         if ($this->count !== null && $this->until !== null) {
-            throw InvalidValueException::invalidRule('COUNT and UNTIL exclude each other');
+            throw InvalidRuleException::countWithUntil();
         }
     }
 
@@ -170,7 +171,7 @@ final readonly class RecurrenceRule
         $period = $this->frequency === Frequency::Monthly || ($this->frequency === Frequency::Yearly && $this->byWeekNo === []);
 
         if ($ordinal && !$period) {
-            throw InvalidValueException::invalidRule('an ordinal BYDAY needs FREQ=MONTHLY, or FREQ=YEARLY without BYWEEKNO');
+            throw InvalidRuleException::ordinalDayFrequency();
         }
     }
 
@@ -179,21 +180,21 @@ final readonly class RecurrenceRule
         $frequency = $this->frequency;
 
         if ($this->byMonthDay !== [] && $frequency === Frequency::Weekly) {
-            throw InvalidValueException::invalidRule('BYMONTHDAY does not go with FREQ=WEEKLY');
+            throw InvalidRuleException::monthDayWeekly();
         }
 
         if ($this->byYearDay !== [] && in_array(needle: $frequency, haystack: [Frequency::Daily, Frequency::Weekly, Frequency::Monthly], strict: true)) {
-            throw InvalidValueException::invalidRule('BYYEARDAY does not go with FREQ=' . $frequency->value);
+            throw InvalidRuleException::yearDayFrequency();
         }
 
         if ($this->byWeekNo !== [] && $frequency !== Frequency::Yearly) {
-            throw InvalidValueException::invalidRule('BYWEEKNO needs FREQ=YEARLY');
+            throw InvalidRuleException::weekNoNotYearly();
         }
 
         $others = [...$this->bySecond, ...$this->byMinute, ...$this->byHour, ...$this->byDay, ...$this->byMonthDay, ...$this->byYearDay, ...$this->byWeekNo, ...$this->byMonth];
 
         if ($this->bySetPos !== [] && $others === []) {
-            throw InvalidValueException::invalidRule('BYSETPOS needs another BYxxx rule part');
+            throw InvalidRuleException::bySetPosAlone();
         }
     }
 
@@ -205,7 +206,7 @@ final readonly class RecurrenceRule
         [$name, $low, $high, $signed] = $range;
 
         if ($value < $low || $value > $high || ($signed && $value === 0)) {
-            throw InvalidValueException::invalidRule($name . ' takes integers from ' . $low . ' to ' . $high . ($signed ? ', zero excluded' : ''));
+            throw $signed ? InvalidRuleException::outOfRangeOrZero(part: $name, low: $low, high: $high) : InvalidRuleException::outOfRange(part: $name, low: $low, high: $high);
         }
     }
 
@@ -225,11 +226,15 @@ final readonly class RecurrenceRule
             $pair = explode('=', $part);
 
             if ($part === '' || count($pair) !== 2 || $pair[1] === '') {
-                throw InvalidValueException::invalidRule('rule part ' . ($index + 1) . ' is not NAME=VALUE');
+                throw InvalidRuleException::notNameValue($index + 1);
             }
 
-            if (isset($parts[$pair[0]]) || !in_array(needle: $pair[0], haystack: ['FREQ', 'INTERVAL', 'COUNT', 'UNTIL', 'WKST', 'BYDAY', ...array_column(self::LISTS, 0)], strict: true)) {
-                throw InvalidValueException::invalidRule($pair[0] . ' is repeated or is not a rule part of RFC 5545');
+            if (!in_array(needle: $pair[0], haystack: ['FREQ', 'INTERVAL', 'COUNT', 'UNTIL', 'WKST', 'BYDAY', ...array_column(self::LISTS, 0)], strict: true)) {
+                throw InvalidRuleException::unknownPart($pair[0]);
+            }
+
+            if (isset($parts[$pair[0]])) {
+                throw InvalidRuleException::repeatedPart($pair[0]);
             }
 
             $parts[$pair[0]] = $pair[1];
@@ -251,7 +256,7 @@ final readonly class RecurrenceRule
 
         return array_map(static function (string $value) use ($name): int {
             if (preg_match('/\A[+-]?\d{1,3}\z/', $value) !== 1) {
-                throw InvalidValueException::invalidRule($name . '=' . $value . ' is not a list of integers');
+                throw InvalidRuleException::notIntegerList($name);
             }
 
             return (int) $value;
@@ -261,7 +266,7 @@ final readonly class RecurrenceRule
     private static function number(string $name, string $value): int
     {
         if (preg_match('/\A\d{1,10}\z/', $value) !== 1) {
-            throw InvalidValueException::invalidRule($name . '=' . $value . ' is not a positive integer');
+            throw InvalidRuleException::notPositiveInteger($name);
         }
 
         return (int) $value;
@@ -271,8 +276,8 @@ final readonly class RecurrenceRule
     {
         try {
             return Moment::parse($value);
-        } catch (InvalidValueException) {
-            throw InvalidValueException::invalidRule('UNTIL=' . $value . ' is neither DATE nor DATE-TIME text');
+        } catch (InvalidValueException $refusal) {
+            throw InvalidRuleException::untilNotMoment($refusal);
         }
     }
 

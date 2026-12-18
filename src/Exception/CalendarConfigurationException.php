@@ -7,36 +7,55 @@ namespace KaririCode\Calendar\Exception;
 use KaririCode\Exception\ConfigurationException;
 
 // ── Exception: CalendarConfigurationException ────────────────────────
-// A setting of the package out of its rules.
+// A setting of the package out of its range.
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * A limit of the reader or of the expansion outside the range the package
- * allows.
+ * A setting of CalendarLimits outside the range the package accepts.
+ * Thrown when the limits are built, before any stream is read.
  *
- * Preconditions: none.
+ * One final class per failure (KaririCode Specification 4.8.1 §8.4,
+ * ADR-007): family Configuration, code 4980
+ * (CalendarCode::InvalidSetting). Its private constructor fixes the code;
+ * each named constructor states one rule.
+ *
+ * Preconditions: built only by its named constructors; a message names
+ * the rule and the limits of the package, never a value the stream or the
+ * caller gave: what varies is typed data on the failure (E-047).
  *
  * Thread-safety: an exception is not shared.
  *
  * Side effects: none.
  *
- * Example:
+ * Example: `new CalendarLimits(maxDepth: 0)` throws outOfRange('maxDepth',
+ * 64).
  *
- *     throw CalendarConfigurationException::invalidSetting('maxBytes', 'must be between 1024 and 104857600');
+ * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
+ * ADR-006, ADR-007.
  *
- * References: ADR-006.
+ * @see https://github.com/KaririCode-PHP/calendar/blob/main/docs/spec/SPEC-001-calendar.md
  *
  * @api
  */
 final class CalendarConfigurationException extends ConfigurationException implements CalendarException
 {
-    private function __construct(CalendarCode $code, string $message)
+    /** The setting out of its range. */
+    public private(set) string $setting = '';
+
+    /** The largest value the setting takes; the smallest is 1. */
+    public private(set) int $maximum = 0;
+
+    private function __construct(string $message)
     {
-        parent::__construct(errorCode: $code, message: $message);
+        parent::__construct(errorCode: CalendarCode::InvalidSetting, message: $message);
     }
 
-    public static function invalidSetting(string $setting, string $rule): self
+    public static function outOfRange(string $setting, int $maximum): self
     {
-        return new self(CalendarCode::InvalidSetting, 'The setting ' . self::quote($setting) . " {$rule}.");
+        $failure = new self('The setting ' . self::quote($setting) . " runs from 1 to {$maximum}.");
+        $failure->setting = $setting;
+        $failure->maximum = $maximum;
+
+        return $failure;
     }
 }

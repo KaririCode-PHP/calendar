@@ -7,7 +7,7 @@ namespace KaririCode\Calendar\ValueObject;
 use DateTimeImmutable;
 use DateTimeInterface;
 use KaririCode\Calendar\Core\Recurrence\Civil;
-use KaririCode\Calendar\Exception\InvalidValueException;
+use KaririCode\Calendar\Exception\InvalidPeriodException;
 
 // ── ValueObject: Moment ──────────────────────────────────────────────
 // A DATE or DATE-TIME value of iCalendar, with the zone it is read in.
@@ -70,7 +70,7 @@ final readonly class Moment
     public static function date(int $year, int $month, int $day): self
     {
         if ($month < 1 || $month > 12 || $day < 1 || $day > Civil::monthLength($year, $month)) {
-            throw InvalidValueException::invalidPeriod(sprintf('%04d-%02d-%02d is not a date', $year, $month, $day));
+            throw InvalidPeriodException::notADate();
         }
 
         return self::onDay(Civil::days(year: $year, month: $month, day: $day));
@@ -89,7 +89,7 @@ final readonly class Moment
     public static function parse(string $text, ?TimeZone $zone = null): self
     {
         if (preg_match('/\A(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?\z/', $text, $parts, PREG_UNMATCHED_AS_NULL) !== 1) {
-            throw InvalidValueException::invalidPeriod('"' . $text . '" is neither DATE nor DATE-TIME text (RFC 5545 §3.3.4, §3.3.5)');
+            throw InvalidPeriodException::notMomentText();
         }
 
         [, $year, $month, $day, $hour, $minute, $second] = array_map(intval(...), $parts);
@@ -101,7 +101,7 @@ final readonly class Moment
 
 
         if ($hour > 23 || $minute > 59 || $second > 59) {
-            throw InvalidValueException::invalidPeriod('"' . $text . '" is not a time of day');
+            throw InvalidPeriodException::notTimeOfDay();
         }
 
         $clock = $parts[7] === 'Z' ? TimeZone::utc() : $zone ?? TimeZone::floating();
@@ -167,7 +167,7 @@ final readonly class Moment
     private static function inRange(int $wall): int
     {
         if ($wall < self::FIRST || $wall > self::LAST) {
-            throw InvalidValueException::invalidPeriod('times run from the year 1 to the year 9999');
+            throw InvalidPeriodException::yearOutOfRange();
         }
 
         return $wall;
