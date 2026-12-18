@@ -6,7 +6,7 @@ namespace KaririCode\Calendar\ValueObject;
 
 use DateTimeImmutable;
 use DateTimeInterface;
-use KaririCode\Calendar\Exception\InvalidValueException;
+use KaririCode\Calendar\Exception\InvalidPeriodException;
 
 // ── ValueObject: Period ──────────────────────────────────────────────
 // A stretch of the time line, from its start up to its end.
@@ -42,7 +42,7 @@ final readonly class Period
     public function __construct(DateTimeInterface $start, DateTimeInterface $end)
     {
         if ($end < $start) {
-            throw InvalidValueException::invalidPeriod('it ends at ' . $end->format(DATE_ATOM) . ', before it starts at ' . $start->format(DATE_ATOM));
+            throw InvalidPeriodException::endsBeforeStart();
         }
 
         $this->start = DateTimeImmutable::createFromInterface($start);

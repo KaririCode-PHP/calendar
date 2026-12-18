@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Calendar\Core\Ics;
 
-use KaririCode\Calendar\Exception\StreamRejectedException;
+use KaririCode\Calendar\Exception\DuplicatePropertyException;
+use KaririCode\Calendar\Exception\MissingPropertyException;
 
 // ── Core: Component ──────────────────────────────────────────────────
 // A BEGIN … END block: its properties and the components inside it.
@@ -49,7 +50,7 @@ final readonly class Component
         $found = $this->all($name);
 
         if (count($found) > 1) {
-            throw StreamRejectedException::duplicateProperty($name, $this->name);
+            throw DuplicatePropertyException::in($name, $this->name);
         }
 
         return $found[0] ?? null;
@@ -58,7 +59,7 @@ final readonly class Component
     /** The property with this name; refused when absent or repeated. */
     public function required(string $name): ContentLine
     {
-        return $this->one($name) ?? throw StreamRejectedException::missingProperty($name, $this->name);
+        return $this->one($name) ?? throw MissingPropertyException::in($name, $this->name);
     }
 
     /**

@@ -1,8 +1,8 @@
-# SPEC-001 — kariricode/calendar 1.0.0
+# SPEC-001 — kariricode/calendar 2.0.0
 
 **Status:** Accepted
-**Date:** 2026-12-17
-**Specification:** KaririCode Specification 4.6.0, ARFA 1.3 level 1
+**Date:** 2026-12-18
+**Specification:** KaririCode Specification 4.8.1, ARFA 1.3 level 1
 
 The normative behaviour of the package. "MUST" and "MUST NOT" are used as in
 RFC 2119; each rule names the test class that checks it.
@@ -36,7 +36,7 @@ The `@api` types — the promise of §32.3 of the Specification — are:
 | `ValueObject` | `Calendar`, `Event`, `Moment`, `TimeZone`, `RecurrenceRule`, `WeekdayNum`, `Duration`, `Period`, `Occurrence`, `Conflict` |
 | `Enum` | `Frequency`, `Weekday`, `EventStatus`, `Transparency` |
 | `Contract` | `EventSource`, `EventStore` |
-| `Exception` | `CalendarCode`, `CalendarException`, `StreamRejectedException`, `InvalidValueException`, `ExpansionLimitException`, `CalendarConfigurationException` |
+| `Exception` | `CalendarCode`, `CalendarException`, the interfaces `StreamRejectedException` and `InvalidValueException`, and the 21 final exceptions of §9 |
 | `Provider` | `CalendarServiceProvider` |
 
 The 24 types of `Core\Recurrence`, `Core\Ics` other than the reader and the
@@ -174,8 +174,24 @@ readonly (`SpecConformanceTest`).
 
 Codes come from block 4900–4999, prefix CAL, registered in kariricode/exception
 2.1.14 ([ADR-006](../adr/ADR-006-exceptions-and-the-cal-code-block.md),
-`CodeBlockRegistryTest`, `ExceptionTest`). Exceptions are built only by their
-named constructors.
+`CodeBlockRegistryTest`, `ExceptionTest`). Each code MUST have one final
+class whose private constructor fixes it, on the kariricode/exception base of
+its family, and each rule one named constructor in a fixed text
+([ADR-007](../adr/ADR-007-one-class-per-failure.md), `ExceptionShapeTest`,
+`NamedConstructorsTest`):
+
+| Codes | Interface | Exceptions (family) |
+|---|---|---|
+| 4900–4913 | `StreamRejectedException` | `EmptyStreamException`, `StreamTooLargeException`, `InvalidEncodingException`, `MalformedLineException`, `LineTooLongException`, `UnbalancedComponentException`, `TooManyComponentsException`, `NestingTooDeepException`, `MissingPropertyException`, `DuplicatePropertyException`, `InvalidPropertyValueException`, `UnsupportedVersionException`, `UnsupportedFeatureException`, `NotACalendarException` (Protocol) |
+| 4920, 4940–4942, 4960 | `InvalidValueException` | `InvalidRuleException`, `InvalidPeriodException`, `UnknownTimeZoneException`, `InvalidEventException`, `InvalidRequestException` (Validation) |
+| 4921 | — | `ExpansionLimitException` (ResourceExhausted) |
+| 4980 | — | `CalendarConfigurationException` (Configuration) |
+
+A message MUST name the rule, the limits of the package, the number of a
+content line and the names RFC 5545 gives properties, components and rule
+parts, and MUST NOT repeat a value the stream or the caller gave
+(Specification E-047): what varies is typed data on the failure, and a
+refusal the reader turns into another is its previous exception.
 
 ## 10. Known limits
 
@@ -192,4 +208,4 @@ named constructors.
 ## 11. Conformance
 
 `composer check` runs the gates of §29.1; the measured results of the
-release are in [QD-V460-COMPLIANCE](../quality/QD-V460-COMPLIANCE.md).
+release are in [QD-V480-COMPLIANCE](../quality/QD-V480-COMPLIANCE.md).

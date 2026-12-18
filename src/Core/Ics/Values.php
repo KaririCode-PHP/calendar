@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace KaririCode\Calendar\Core\Ics;
 
+use KaririCode\Calendar\Exception\InvalidPropertyValueException;
 use KaririCode\Calendar\Exception\InvalidValueException;
-use KaririCode\Calendar\Exception\StreamRejectedException;
+use KaririCode\Calendar\Exception\UnsupportedFeatureException;
 use KaririCode\Calendar\ValueObject\Duration;
 use KaririCode\Calendar\ValueObject\Moment;
 use KaririCode\Calendar\ValueObject\TimeZone;
@@ -52,7 +53,7 @@ final readonly class Values
     public static function integer(ContentLine $line): int
     {
         if (preg_match('/\A[+-]?\d{1,10}\z/', $line->value) !== 1) {
-            throw StreamRejectedException::invalidValue($line->name, 'an integer was expected');
+            throw InvalidPropertyValueException::notInteger($line->name);
         }
 
         return (int) $line->value;
@@ -62,7 +63,7 @@ final readonly class Values
     public static function offset(ContentLine $line): int
     {
         if (preg_match('/\A([+-])([01]\d|2[0-3])([0-5]\d)([0-5]\d)?\z/', $line->value, $parts) !== 1) {
-            throw StreamRejectedException::invalidValue($line->name, 'an offset ±HHMM or ±HHMMSS was expected');
+            throw InvalidPropertyValueException::notUtcOffset($line->name);
         }
 
         [$hours, $minutes, $seconds] = array_map(intval(...), [$parts[2], $parts[3], $parts[4] ?? '0']);
@@ -75,8 +76,8 @@ final readonly class Values
     {
         try {
             return Duration::parse($line->value);
-        } catch (InvalidValueException) {
-            throw StreamRejectedException::invalidValue($line->name, 'a non-negative DURATION was expected');
+        } catch (InvalidValueException $refusal) {
+            throw InvalidPropertyValueException::notDuration($line->name, $refusal);
         }
     }
 
@@ -85,7 +86,7 @@ final readonly class Values
         $moments = $this->moments($line);
 
         if (count($moments) !== 1) {
-            throw StreamRejectedException::invalidValue($line->name, 'one DATE or DATE-TIME was expected');
+            throw InvalidPropertyValueException::notOneMoment($line->name);
         }
 
         return $moments[0];
@@ -101,11 +102,11 @@ final readonly class Values
         $type = strtoupper($line->parameter('VALUE') ?? '');
 
         if ($type === 'PERIOD') {
-            throw StreamRejectedException::unsupported($line->name . ' values of type PERIOD');
+            throw UnsupportedFeatureException::periodValues($line->name);
         }
 
         if (!in_array(needle: $type, haystack: ['', 'DATE', 'DATE-TIME'], strict: true)) {
-            throw StreamRejectedException::invalidValue($line->name, 'VALUE=' . $type . ' is not DATE or DATE-TIME');
+            throw InvalidPropertyValueException::notMomentType($line->name);
         }
 
         $tzid = $line->parameter('TZID');
@@ -123,12 +124,12 @@ final readonly class Values
 
         try {
             $moment = Moment::parse($text, $zone);
-        } catch (InvalidValueException) {
-            throw StreamRejectedException::invalidValue($line->name, '"' . $text . '" is not DATE or DATE-TIME text');
+        } catch (InvalidValueException $refusal) {
+            throw InvalidPropertyValueException::notMomentText($line->name, $refusal);
         }
 
         if ($type !== '' && $moment->isDate !== ($type === 'DATE')) {
-            throw StreamRejectedException::invalidValue($line->name, 'VALUE=' . $type . ' holds a ' . ($moment->isDate ? 'date' : 'time'));
+            throw InvalidPropertyValueException::typeMismatch($line->name);
         }
 
         return $moment;

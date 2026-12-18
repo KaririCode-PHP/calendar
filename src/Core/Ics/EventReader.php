@@ -6,7 +6,8 @@ namespace KaririCode\Calendar\Core\Ics;
 
 use KaririCode\Calendar\Enum\EventStatus;
 use KaririCode\Calendar\Enum\Transparency;
-use KaririCode\Calendar\Exception\StreamRejectedException;
+use KaririCode\Calendar\Exception\InvalidPropertyValueException;
+use KaririCode\Calendar\Exception\UnsupportedFeatureException;
 use KaririCode\Calendar\ValueObject\Event;
 use KaririCode\Calendar\ValueObject\Moment;
 use KaririCode\Calendar\ValueObject\RecurrenceRule;
@@ -73,11 +74,11 @@ final readonly class EventReader
     private function refuse(Component $event): void
     {
         if ($event->all('EXRULE') !== []) {
-            throw StreamRejectedException::unsupported('EXRULE, which RFC 5545 deprecates');
+            throw UnsupportedFeatureException::exrule();
         }
 
         if ($event->one('RECURRENCE-ID')?->parameter('RANGE') !== null) {
-            throw StreamRejectedException::unsupported('RECURRENCE-ID with RANGE');
+            throw UnsupportedFeatureException::rangedRecurrenceId();
         }
     }
 
@@ -100,14 +101,14 @@ final readonly class EventReader
     {
         $line = $event->one('STATUS');
 
-        return $line === null ? null : EventStatus::tryFrom(strtoupper($line->value)) ?? throw StreamRejectedException::invalidValue('STATUS', 'a VEVENT is TENTATIVE, CONFIRMED or CANCELLED');
+        return $line === null ? null : EventStatus::tryFrom(strtoupper($line->value)) ?? throw InvalidPropertyValueException::unknownStatus();
     }
 
     private static function transparency(Component $event): Transparency
     {
         $line = $event->one('TRANSP');
 
-        return $line === null ? Transparency::Opaque : Transparency::tryFrom(strtoupper($line->value)) ?? throw StreamRejectedException::invalidValue('TRANSP', 'OPAQUE or TRANSPARENT was expected');
+        return $line === null ? Transparency::Opaque : Transparency::tryFrom(strtoupper($line->value)) ?? throw InvalidPropertyValueException::unknownTransparency();
     }
 
     private static function sequence(Component $event): int

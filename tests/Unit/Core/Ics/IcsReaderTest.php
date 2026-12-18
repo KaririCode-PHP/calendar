@@ -18,9 +18,24 @@ use KaririCode\Calendar\Core\Ics\Zones;
 use KaririCode\Calendar\Enum\EventStatus;
 use KaririCode\Calendar\Enum\Transparency;
 use KaririCode\Calendar\Exception\CalendarException;
+use KaririCode\Calendar\Exception\DuplicatePropertyException;
+use KaririCode\Calendar\Exception\EmptyStreamException;
 use KaririCode\Calendar\Exception\ExpansionLimitException;
-use KaririCode\Calendar\Exception\InvalidValueException;
-use KaririCode\Calendar\Exception\StreamRejectedException;
+use KaririCode\Calendar\Exception\InvalidEncodingException;
+use KaririCode\Calendar\Exception\InvalidEventException;
+use KaririCode\Calendar\Exception\InvalidPropertyValueException;
+use KaririCode\Calendar\Exception\InvalidRuleException;
+use KaririCode\Calendar\Exception\LineTooLongException;
+use KaririCode\Calendar\Exception\MalformedLineException;
+use KaririCode\Calendar\Exception\MissingPropertyException;
+use KaririCode\Calendar\Exception\NestingTooDeepException;
+use KaririCode\Calendar\Exception\NotACalendarException;
+use KaririCode\Calendar\Exception\StreamTooLargeException;
+use KaririCode\Calendar\Exception\TooManyComponentsException;
+use KaririCode\Calendar\Exception\UnbalancedComponentException;
+use KaririCode\Calendar\Exception\UnknownTimeZoneException;
+use KaririCode\Calendar\Exception\UnsupportedFeatureException;
+use KaririCode\Calendar\Exception\UnsupportedVersionException;
 use KaririCode\Calendar\Tests\Support\Ics;
 use KaririCode\Calendar\ValueObject\Calendar;
 use KaririCode\Calendar\ValueObject\Occurrence;
@@ -193,8 +208,8 @@ final class IcsReaderTest extends TestCase
     #[Test]
     public function aTzidOutsideTheDatabaseWithoutVtimezoneIsRefused(): void
     {
-        $this->expectException(InvalidValueException::class);
-        $this->expectExceptionMessage('[CAL_4941] The time zone "Nowhere" is neither in the IANA database nor defined by the stream.');
+        $this->expectException(UnknownTimeZoneException::class);
+        $this->expectExceptionMessage('[CAL_4941] The time zone is neither in the IANA database nor defined by the stream.');
 
         (new IcsReader())->read(Ics::calendar(Ics::event('DTSTART;TZID=Nowhere:20261221T090000')));
     }
@@ -223,61 +238,87 @@ final class IcsReaderTest extends TestCase
      */
     public static function rejected(): iterable
     {
-        $rejected = StreamRejectedException::class;
-        $invalid = InvalidValueException::class;
         $event = static fn(string ...$lines): string => Ics::calendar(Ics::event(...$lines));
 
-        yield 'empty' => ['', $rejected, '[CAL_4900] The iCalendar stream is empty.'];
-        yield 'too large' => [str_repeat('x', 4097), $rejected, '[CAL_4901] The iCalendar stream is larger than 4096 bytes.'];
-        yield 'not UTF-8' => [Ics::calendar(Ics::event('DTSTART:20261221T090000Z', "SUMMARY:\xC3\x28")), $rejected, '[CAL_4902] The iCalendar stream must be UTF-8 without NUL bytes (RFC 5545 §3.1.4).'];
-        yield 'a NUL byte' => [Ics::calendar(Ics::event('DTSTART:20261221T090000Z', "SUMMARY:a\0b")), $rejected, '[CAL_4902]'];
-        yield 'blank lines only' => ["\r\n\r\n", $rejected, '[CAL_4913] The stream is not one VCALENDAR object.'];
-        yield 'a folded first line' => [" BEGIN:VCALENDAR\r\n", $rejected, '[CAL_4903] Content line 1 is malformed: the stream starts with a folded line.'];
-        yield 'a line too long' => [Ics::calendar(Ics::event('DTSTART:20261221T090000Z', 'SUMMARY:' . str_repeat('a', 300))), $rejected, '[CAL_4904] Content line 8 is longer than 200 bytes once unfolded.'];
-        yield 'a folded line too long' => [Ics::calendar(Ics::event('DTSTART:20261221T090000Z', 'SUMMARY:' . str_repeat('a', 70), ...array_fill(0, 3, ' ' . str_repeat('b', 70)))), $rejected, '[CAL_4904] Content line 8 is longer than 200 bytes once unfolded.'];
-        yield 'no colon' => [Ics::calendar('X-PROP'), $rejected, '[CAL_4903] Content line 4 is malformed: ":" was expected at column 7.'];
-        yield 'no name' => [Ics::calendar(':value'), $rejected, '[CAL_4903] Content line 4 is malformed: a name of letters, digits and "-" was expected at column 1.'];
-        yield 'a bad parameter name' => [Ics::calendar('X;=a:b'), $rejected, 'a name of letters, digits and "-" was expected at column 3'];
-        yield 'a parameter without value' => [Ics::calendar('X;A:b'), $rejected, '"=" was expected at column 4'];
-        yield 'an unclosed quote' => [Ics::calendar('X;A="abc:def'), $rejected, '":" was expected at column 5'];
-        yield 'text after a quote' => [Ics::calendar('X;A="a"b:c'), $rejected, '":" was expected at column 8'];
-        yield 'a control character in a value' => [Ics::calendar("X:a\x01b"), $rejected, 'the value holds a control character'];
-        yield 'a control character in a parameter' => [Ics::calendar("X;A=a\x01b:c"), $rejected, '":" was expected at column 6'];
-        yield 'a property outside' => [Ics::lines('VERSION:2.0'), $rejected, '[CAL_4905] Line 1: VERSION lies outside any component.'];
-        yield 'a component not closed' => [Ics::lines('BEGIN:VCALENDAR', 'VERSION:2.0'), $rejected, '[CAL_4905] Line 1: VCALENDAR is not closed.'];
-        yield 'an END that does not match' => [Ics::lines('BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'END:VCALENDAR'), $rejected, '[CAL_4905] Line 3: END:VCALENDAR does not close VEVENT.'];
-        yield 'a BEGIN without name' => [Ics::lines('BEGIN:VCALENDAR', 'BEGIN:V EVENT', 'END:VCALENDAR'), $rejected, '[CAL_4903] Content line 2 is malformed: BEGIN names a component.'];
-        yield 'two objects' => [Ics::calendar() . Ics::calendar(), $rejected, '[CAL_4913] The stream is not one VCALENDAR object.'];
-        yield 'not a calendar' => [Ics::lines('BEGIN:VEVENT', 'END:VEVENT'), $rejected, '[CAL_4913]'];
-        yield 'too many components' => [Ics::calendar(...array_fill(0, 6, 'BEGIN:X' . "\r\n" . 'END:X')), $rejected, '[CAL_4906] The iCalendar stream holds more than 6 components.'];
-        yield 'too deep' => [Ics::calendar('BEGIN:A', 'BEGIN:B', 'BEGIN:C', 'END:C', 'END:B', 'END:A'), $rejected, '[CAL_4907] Line 6: components nest deeper than 3.'];
-        yield 'no VERSION' => [Ics::lines('BEGIN:VCALENDAR', 'END:VCALENDAR'), $rejected, '[CAL_4908] "VCALENDAR" must carry "VERSION".'];
-        yield 'VERSION 1.0' => [Ics::lines('BEGIN:VCALENDAR', 'VERSION:1.0', 'END:VCALENDAR'), $rejected, '[CAL_4911] The calendar has VERSION "1.0"; only "2.0" (RFC 5545) is read.'];
-        yield 'two VERSIONs' => [Ics::lines('BEGIN:VCALENDAR', 'VERSION:2.0', 'VERSION:2.0', 'END:VCALENDAR'), $rejected, '[CAL_4909] "VCALENDAR" carries "VERSION" more than once.'];
-        yield 'another scale' => [Ics::calendar('CALSCALE:HEBREW'), $rejected, '[CAL_4912] The stream uses CALSCALE:HEBREW, which the package does not read.'];
-        yield 'no UID' => [Ics::calendar('BEGIN:VEVENT', 'DTSTART:20261221T090000Z', 'END:VEVENT'), $rejected, '[CAL_4908] "VEVENT" must carry "UID".'];
-        yield 'no DTSTART' => [$event(), $rejected, '[CAL_4908] "VEVENT" must carry "DTSTART".'];
-        yield 'two DTSTARTs' => [$event('DTSTART:20261221T090000Z', 'DTSTART:20261222T090000Z'), $rejected, '[CAL_4909] "VEVENT" carries "DTSTART" more than once.'];
-        yield 'two RRULEs' => [$event('DTSTART:20261221T090000Z', 'RRULE:FREQ=DAILY', 'RRULE:FREQ=WEEKLY'), $rejected, '"VEVENT" carries "RRULE" more than once'];
-        yield 'EXRULE' => [$event('DTSTART:20261221T090000Z', 'EXRULE:FREQ=DAILY'), $rejected, '[CAL_4912] The stream uses EXRULE, which RFC 5545 deprecates, which the package does not read.'];
-        yield 'RANGE' => [$event('DTSTART:20261221T090000Z', 'RECURRENCE-ID;RANGE=THISANDFUTURE:20261221T090000Z'), $rejected, '[CAL_4912] The stream uses RECURRENCE-ID with RANGE'];
-        yield 'an RDATE period' => [$event('DTSTART:20261221T090000Z', 'RDATE;VALUE=PERIOD:20261222T090000Z/PT1H'), $rejected, '[CAL_4912] The stream uses RDATE values of type PERIOD'];
-        yield 'another value type' => [$event('DTSTART;VALUE=TEXT:20261221T090000Z'), $rejected, '[CAL_4910] The value of "DTSTART" is not valid: VALUE=TEXT is not DATE or DATE-TIME.'];
-        yield 'a date that does not parse' => [$event('DTSTART:2026-12-21'), $rejected, '[CAL_4910] The value of "DTSTART" is not valid: "2026-12-21" is not DATE or DATE-TIME text.'];
-        yield 'a time where DATE is asked' => [$event('DTSTART;VALUE=DATE:20261221T090000Z'), $rejected, 'VALUE=DATE holds a time'];
-        yield 'a date where DATE-TIME is asked' => [$event('DTSTART;VALUE=DATE-TIME:20261221'), $rejected, 'VALUE=DATE-TIME holds a date'];
-        yield 'two values for DTSTART' => [$event('DTSTART:20261221T090000Z,20261222T090000Z'), $rejected, 'one DATE or DATE-TIME was expected'];
-        yield 'a bad DURATION' => [$event('DTSTART:20261221T090000Z', 'DURATION:-PT1H'), $rejected, '[CAL_4910] The value of "DURATION" is not valid: a non-negative DURATION was expected.'];
-        yield 'a bad STATUS' => [$event('DTSTART:20261221T090000Z', 'STATUS:NEEDS-ACTION'), $rejected, 'a VEVENT is TENTATIVE, CONFIRMED or CANCELLED'];
-        yield 'a bad TRANSP' => [$event('DTSTART:20261221T090000Z', 'TRANSP:SOMETIMES'), $rejected, 'OPAQUE or TRANSPARENT was expected'];
-        yield 'a bad SEQUENCE' => [$event('DTSTART:20261221T090000Z', 'SEQUENCE:one'), $rejected, '[CAL_4910] The value of "SEQUENCE" is not valid: an integer was expected.'];
-        yield 'DTEND with DURATION' => [$event('DTSTART:20261221T090000Z', 'DTEND:20261221T100000Z', 'DURATION:PT1H'), $invalid, '[CAL_4942] The event is not valid: DTEND and DURATION exclude each other.'];
-        yield 'a bad rule' => [$event('DTSTART:20261221T090000Z', 'RRULE:FREQ=DAILY;COUNT=2;UNTIL=20261231'), $invalid, '[CAL_4920]'];
-        yield 'two masters with one UID' => [Ics::calendar(Ics::event('DTSTART:20261221T090000Z'), Ics::event('DTSTART:20261222T090000Z')), $invalid, 'two events share the UID event@example.com'];
-        yield 'a VTIMEZONE without TZID' => [Ics::calendar('BEGIN:VTIMEZONE', 'END:VTIMEZONE'), $rejected, '"VTIMEZONE" must carry "TZID"'];
-        yield 'a VTIMEZONE without observances' => [Ics::calendar('BEGIN:VTIMEZONE', 'TZID:Own', 'END:VTIMEZONE', Ics::event('DTSTART;TZID=Own:20261221T090000')), $rejected, '"VTIMEZONE" must carry "STANDARD or DAYLIGHT"'];
-        yield 'an observance without TZOFFSETTO' => [Ics::calendar('BEGIN:VTIMEZONE', 'TZID:Own', 'BEGIN:STANDARD', 'DTSTART:19700101T000000', 'TZOFFSETFROM:+0100', 'END:STANDARD', 'END:VTIMEZONE', Ics::event('DTSTART;TZID=Own:20261221T090000')), $rejected, '"STANDARD" must carry "TZOFFSETTO"'];
-        yield 'a bad offset' => [Ics::calendar('BEGIN:VTIMEZONE', 'TZID:Own', 'BEGIN:STANDARD', 'DTSTART:19700101T000000', 'TZOFFSETFROM:+2400', 'TZOFFSETTO:+0100', 'END:STANDARD', 'END:VTIMEZONE', Ics::event('DTSTART;TZID=Own:20261221T090000')), $rejected, '[CAL_4910] The value of "TZOFFSETFROM" is not valid: an offset ±HHMM or ±HHMMSS was expected.'];
+        yield 'empty' => ['', EmptyStreamException::class, '[CAL_4900] The iCalendar stream is empty.'];
+        yield 'too large' => [str_repeat('x', 4097), StreamTooLargeException::class, '[CAL_4901] The iCalendar stream is larger than 4096 bytes.'];
+        yield 'not UTF-8' => [Ics::calendar(Ics::event('DTSTART:20261221T090000Z', "SUMMARY:\xC3\x28")), InvalidEncodingException::class, '[CAL_4902] The iCalendar stream must be UTF-8 (RFC 5545 §3.1.4).'];
+        yield 'a NUL byte' => [Ics::calendar(Ics::event('DTSTART:20261221T090000Z', "SUMMARY:a\0b")), InvalidEncodingException::class, '[CAL_4902] The iCalendar stream must not hold a NUL byte (RFC 5545 §3.1).'];
+        yield 'blank lines only' => ["\r\n\r\n", NotACalendarException::class, '[CAL_4913] The stream is not one VCALENDAR object: it holds no content line.'];
+        yield 'a folded first line' => [" BEGIN:VCALENDAR\r\n", MalformedLineException::class, '[CAL_4903] Content line 1 is malformed: the stream starts with a folded line.'];
+        yield 'a line too long' => [Ics::calendar(Ics::event('DTSTART:20261221T090000Z', 'SUMMARY:' . str_repeat('a', 300))), LineTooLongException::class, '[CAL_4904] Content line 8 is longer than 200 bytes once unfolded.'];
+        yield 'a folded line too long' => [Ics::calendar(Ics::event('DTSTART:20261221T090000Z', 'SUMMARY:' . str_repeat('a', 70), ...array_fill(0, 3, ' ' . str_repeat('b', 70)))), LineTooLongException::class, '[CAL_4904] Content line 8 is longer than 200 bytes once unfolded.'];
+        yield 'no colon' => [Ics::calendar('X-PROP'), MalformedLineException::class, '[CAL_4903] Content line 4 is malformed: ":" was expected at column 7.'];
+        yield 'no name' => [Ics::calendar(':value'), MalformedLineException::class, '[CAL_4903] Content line 4 is malformed: a name of letters, digits and "-" was expected at column 1.'];
+        yield 'a bad parameter name' => [Ics::calendar('X;=a:b'), MalformedLineException::class, 'a name of letters, digits and "-" was expected at column 3'];
+        yield 'a parameter without value' => [Ics::calendar('X;A:b'), MalformedLineException::class, '"=" was expected at column 4'];
+        yield 'an unclosed quote' => [Ics::calendar('X;A="abc:def'), MalformedLineException::class, '":" was expected at column 5'];
+        yield 'text after a quote' => [Ics::calendar('X;A="a"b:c'), MalformedLineException::class, '":" was expected at column 8'];
+        yield 'a control character in a value' => [Ics::calendar("X:a\x01b"), MalformedLineException::class, 'its value holds a control character'];
+        yield 'a control character in a parameter' => [Ics::calendar("X;A=a\x01b:c"), MalformedLineException::class, '":" was expected at column 6'];
+        yield 'a property outside' => [Ics::lines('VERSION:2.0'), UnbalancedComponentException::class, '[CAL_4905] Line 1: a property lies outside any component.'];
+        yield 'a component not closed' => [Ics::lines('BEGIN:VCALENDAR', 'VERSION:2.0'), UnbalancedComponentException::class, '[CAL_4905] Line 1: a component is not closed.'];
+        yield 'an END that does not match' => [Ics::lines('BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'END:VCALENDAR'), UnbalancedComponentException::class, '[CAL_4905] Line 3: an END does not close the component that is open.'];
+        yield 'a BEGIN without name' => [Ics::lines('BEGIN:VCALENDAR', 'BEGIN:V EVENT', 'END:VCALENDAR'), MalformedLineException::class, '[CAL_4903] Content line 2 is malformed: BEGIN names a component of letters, digits and "-".'];
+        yield 'two objects' => [Ics::calendar() . Ics::calendar(), NotACalendarException::class, '[CAL_4913] The stream is not one VCALENDAR object: content follows the END of its first component.'];
+        yield 'not a calendar' => [Ics::lines('BEGIN:VEVENT', 'END:VEVENT'), NotACalendarException::class, '[CAL_4913] The stream is not one VCALENDAR object: its first component is another.'];
+        yield 'too many components' => [Ics::calendar(...array_fill(0, 6, 'BEGIN:X' . "\r\n" . 'END:X')), TooManyComponentsException::class, '[CAL_4906] The iCalendar stream holds more than 6 components.'];
+        yield 'too deep' => [Ics::calendar('BEGIN:A', 'BEGIN:B', 'BEGIN:C', 'END:C', 'END:B', 'END:A'), NestingTooDeepException::class, '[CAL_4907] Line 6: components nest deeper than 3.'];
+        yield 'no VERSION' => [Ics::lines('BEGIN:VCALENDAR', 'END:VCALENDAR'), MissingPropertyException::class, '[CAL_4908] "VCALENDAR" must carry "VERSION".'];
+        yield 'VERSION 1.0' => [Ics::lines('BEGIN:VCALENDAR', 'VERSION:1.0', 'END:VCALENDAR'), UnsupportedVersionException::class, '[CAL_4911] The calendar has a VERSION other than "2.0"; only RFC 5545 is read.'];
+        yield 'two VERSIONs' => [Ics::lines('BEGIN:VCALENDAR', 'VERSION:2.0', 'VERSION:2.0', 'END:VCALENDAR'), DuplicatePropertyException::class, '[CAL_4909] "VCALENDAR" carries "VERSION" more than once.'];
+        yield 'another scale' => [Ics::calendar('CALSCALE:HEBREW'), UnsupportedFeatureException::class, '[CAL_4912] The stream uses a CALSCALE other than GREGORIAN, which the package does not read.'];
+        yield 'no UID' => [Ics::calendar('BEGIN:VEVENT', 'DTSTART:20261221T090000Z', 'END:VEVENT'), MissingPropertyException::class, '[CAL_4908] "VEVENT" must carry "UID".'];
+        yield 'no DTSTART' => [$event(), MissingPropertyException::class, '[CAL_4908] "VEVENT" must carry "DTSTART".'];
+        yield 'two DTSTARTs' => [$event('DTSTART:20261221T090000Z', 'DTSTART:20261222T090000Z'), DuplicatePropertyException::class, '[CAL_4909] "VEVENT" carries "DTSTART" more than once.'];
+        yield 'two RRULEs' => [$event('DTSTART:20261221T090000Z', 'RRULE:FREQ=DAILY', 'RRULE:FREQ=WEEKLY'), DuplicatePropertyException::class, '"VEVENT" carries "RRULE" more than once'];
+        yield 'EXRULE' => [$event('DTSTART:20261221T090000Z', 'EXRULE:FREQ=DAILY'), UnsupportedFeatureException::class, '[CAL_4912] The stream uses EXRULE, which RFC 5545 deprecates and the package does not read.'];
+        yield 'RANGE' => [$event('DTSTART:20261221T090000Z', 'RECURRENCE-ID;RANGE=THISANDFUTURE:20261221T090000Z'), UnsupportedFeatureException::class, '[CAL_4912] The stream uses RECURRENCE-ID with RANGE, which the package does not read.'];
+        yield 'an RDATE period' => [$event('DTSTART:20261221T090000Z', 'RDATE;VALUE=PERIOD:20261222T090000Z/PT1H'), UnsupportedFeatureException::class, '[CAL_4912] The stream uses "RDATE" values of type PERIOD, which the package does not read.'];
+        yield 'another value type' => [$event('DTSTART;VALUE=TEXT:20261221T090000Z'), InvalidPropertyValueException::class, '[CAL_4910] The value of "DTSTART" is not valid: its VALUE parameter is neither DATE nor DATE-TIME.'];
+        yield 'a date that does not parse' => [$event('DTSTART:2026-12-21'), InvalidPropertyValueException::class, '[CAL_4910] The value of "DTSTART" is not valid: the text is neither DATE nor DATE-TIME (RFC 5545 §3.3.4, §3.3.5).'];
+        yield 'a time where DATE is asked' => [$event('DTSTART;VALUE=DATE:20261221T090000Z'), InvalidPropertyValueException::class, '[CAL_4910] The value of "DTSTART" is not valid: its VALUE parameter names another type than the text has.'];
+        yield 'a date where DATE-TIME is asked' => [$event('DTSTART;VALUE=DATE-TIME:20261221'), InvalidPropertyValueException::class, '[CAL_4910] The value of "DTSTART" is not valid: its VALUE parameter names another type than the text has.'];
+        yield 'two values for DTSTART' => [$event('DTSTART:20261221T090000Z,20261222T090000Z'), InvalidPropertyValueException::class, 'one DATE or DATE-TIME was expected'];
+        yield 'a bad DURATION' => [$event('DTSTART:20261221T090000Z', 'DURATION:-PT1H'), InvalidPropertyValueException::class, '[CAL_4910] The value of "DURATION" is not valid: a non-negative DURATION was expected.'];
+        yield 'a bad STATUS' => [$event('DTSTART:20261221T090000Z', 'STATUS:NEEDS-ACTION'), InvalidPropertyValueException::class, 'a VEVENT is TENTATIVE, CONFIRMED or CANCELLED'];
+        yield 'a bad TRANSP' => [$event('DTSTART:20261221T090000Z', 'TRANSP:SOMETIMES'), InvalidPropertyValueException::class, 'OPAQUE or TRANSPARENT was expected'];
+        yield 'a bad SEQUENCE' => [$event('DTSTART:20261221T090000Z', 'SEQUENCE:one'), InvalidPropertyValueException::class, '[CAL_4910] The value of "SEQUENCE" is not valid: an integer was expected.'];
+        yield 'DTEND with DURATION' => [$event('DTSTART:20261221T090000Z', 'DTEND:20261221T100000Z', 'DURATION:PT1H'), InvalidEventException::class, '[CAL_4942] The event is not valid: DTEND and DURATION exclude each other.'];
+        yield 'a bad rule' => [$event('DTSTART:20261221T090000Z', 'RRULE:FREQ=DAILY;COUNT=2;UNTIL=20261231'), InvalidRuleException::class, '[CAL_4920] The recurrence rule is not valid: COUNT and UNTIL exclude each other.'];
+        yield 'two masters with one UID' => [Ics::calendar(Ics::event('DTSTART:20261221T090000Z'), Ics::event('DTSTART:20261222T090000Z')), InvalidEventException::class, '[CAL_4942] The event is not valid: two events share a UID.'];
+        yield 'a VTIMEZONE without TZID' => [Ics::calendar('BEGIN:VTIMEZONE', 'END:VTIMEZONE'), MissingPropertyException::class, '"VTIMEZONE" must carry "TZID"'];
+        yield 'a VTIMEZONE without observances' => [Ics::calendar('BEGIN:VTIMEZONE', 'TZID:Own', 'END:VTIMEZONE', Ics::event('DTSTART;TZID=Own:20261221T090000')), MissingPropertyException::class, '[CAL_4908] "VTIMEZONE" must carry a "STANDARD" or a "DAYLIGHT" component.'];
+        yield 'an observance without TZOFFSETTO' => [Ics::calendar('BEGIN:VTIMEZONE', 'TZID:Own', 'BEGIN:STANDARD', 'DTSTART:19700101T000000', 'TZOFFSETFROM:+0100', 'END:STANDARD', 'END:VTIMEZONE', Ics::event('DTSTART;TZID=Own:20261221T090000')), MissingPropertyException::class, '"STANDARD" must carry "TZOFFSETTO"'];
+        yield 'a bad offset' => [Ics::calendar('BEGIN:VTIMEZONE', 'TZID:Own', 'BEGIN:STANDARD', 'DTSTART:19700101T000000', 'TZOFFSETFROM:+2400', 'TZOFFSETTO:+0100', 'END:STANDARD', 'END:VTIMEZONE', Ics::event('DTSTART;TZID=Own:20261221T090000')), InvalidPropertyValueException::class, '[CAL_4910] The value of "TZOFFSETFROM" is not valid: an offset ±HHMM or ±HHMMSS was expected.'];
+    }
+
+    #[Test]
+    public function whatARefusedStreamGaveIsDataNotText(): void
+    {
+        $reader = new IcsReader();
+
+        try {
+            $reader->read(Ics::lines('BEGIN:VCALENDAR', 'VERSION:1.0', 'END:VCALENDAR'));
+            self::fail('refused');
+        } catch (UnsupportedVersionException $error) {
+            self::assertSame('1.0', $error->version);
+        }
+
+        try {
+            $reader->read(Ics::calendar('CALSCALE:HEBREW'));
+            self::fail('refused');
+        } catch (UnsupportedFeatureException $error) {
+            self::assertSame('HEBREW', $error->scale);
+            self::assertStringNotContainsString('HEBREW', $error->getMessage());
+        }
+
+        try {
+            $reader->read(Ics::lines('BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'END:VCALENDAR'));
+            self::fail('refused');
+        } catch (UnbalancedComponentException $error) {
+            self::assertSame([3, 'VEVENT'], [$error->contentLine, $error->name]);
+        }
     }
 
     #[Test]

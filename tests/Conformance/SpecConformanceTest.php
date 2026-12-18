@@ -122,7 +122,7 @@ final class SpecConformanceTest extends TestCase
         }
 
         self::assertSame([], $found);
-        self::assertCount(52, self::types(), 'src/ holds the 52 types of SPEC-001 §2');
+        self::assertCount(71, self::types(), 'src/ holds the 71 types of SPEC-001 §2');
     }
 
     #[Test]
@@ -424,7 +424,14 @@ final class SpecConformanceTest extends TestCase
             $exceptions[] = $type->getShortName();
         }
 
-        self::assertSame(['CalendarConfigurationException', 'ExpansionLimitException', 'InvalidValueException', 'StreamRejectedException'], $exceptions);
+        self::assertSame([
+            'CalendarConfigurationException', 'DuplicatePropertyException', 'EmptyStreamException', 'ExpansionLimitException',
+            'InvalidEncodingException', 'InvalidEventException', 'InvalidPeriodException', 'InvalidPropertyValueException',
+            'InvalidRequestException', 'InvalidRuleException', 'LineTooLongException', 'MalformedLineException',
+            'MissingPropertyException', 'NestingTooDeepException', 'NotACalendarException', 'StreamTooLargeException',
+            'TooManyComponentsException', 'UnbalancedComponentException', 'UnknownTimeZoneException',
+            'UnsupportedFeatureException', 'UnsupportedVersionException',
+        ], $exceptions, 'one final class per CalendarCode case but ExpansionLimit, which has two rules (ADR-007)');
     }
 
     #[Test]
@@ -542,7 +549,7 @@ final class SpecConformanceTest extends TestCase
     public function adrsFollowTheCanonicalSections(): void
     {
         $adrs = self::glob('/docs/adr/ADR-[0-9][0-9][0-9]-*.md');
-        self::assertCount(6, $adrs);
+        self::assertCount(7, $adrs);
 
         foreach ($adrs as $adr) {
             preg_match_all('/^## (.+)$/m', (string) file_get_contents($adr), $sections);
@@ -567,7 +574,7 @@ final class SpecConformanceTest extends TestCase
         // No QA tool in require-dev: the toolchain comes from devkit.php.
         self::assertNull(self::at($composer, 'require-dev'));
         self::assertSame(
-            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 1], 'spec' => '4.6.0', 'error-code-range' => 'CAL 4900–4999'],
+            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 1], 'spec' => '4.8.1', 'error-code-range' => 'CAL 4900–4999'],
             self::at($composer, 'extra', 'kariricode'),
             '§29.3 G4 and E-044',
         );

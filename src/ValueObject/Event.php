@@ -7,7 +7,7 @@ namespace KaririCode\Calendar\ValueObject;
 use DateTimeImmutable;
 use KaririCode\Calendar\Enum\EventStatus;
 use KaririCode\Calendar\Enum\Transparency;
-use KaririCode\Calendar\Exception\InvalidValueException;
+use KaririCode\Calendar\Exception\InvalidEventException;
 
 // ── ValueObject: Event ───────────────────────────────────────────────
 // A VEVENT: when it starts, how long it lasts and how it repeats.
@@ -98,28 +98,28 @@ final readonly class Event
     private function checkIdentity(): void
     {
         if ($this->uid === '' || mb_strlen($this->uid) > 1024 || preg_match('/[\x00-\x1F\x7F]/u', $this->uid) !== 0) {
-            throw InvalidValueException::invalidEvent('the UID is UTF-8 text of 1 to 1024 characters without control characters');
+            throw InvalidEventException::uidNotText();
         }
 
         foreach ([$this->summary, $this->description, $this->location] as $text) {
             if (!mb_check_encoding($text, 'UTF-8')) {
-                throw InvalidValueException::invalidEvent('SUMMARY, DESCRIPTION and LOCATION are UTF-8 text');
+                throw InvalidEventException::textNotUtf8();
             }
         }
 
         if ($this->sequence < 0) {
-            throw InvalidValueException::invalidEvent('SEQUENCE is not negative');
+            throw InvalidEventException::negativeSequence();
         }
     }
 
     private function checkEnd(): void
     {
         if ($this->end !== null && $this->duration !== null) {
-            throw InvalidValueException::invalidEvent('DTEND and DURATION exclude each other');
+            throw InvalidEventException::endAndDuration();
         }
 
         if ($this->duration !== null && $this->start->isDate && $this->duration->seconds !== 0) {
-            throw InvalidValueException::invalidEvent('an all-day event lasts whole days');
+            throw InvalidEventException::allDayPartOfDay();
         }
 
         if ($this->end === null) {
@@ -127,11 +127,11 @@ final readonly class Event
         }
 
         if (!self::sameKind($this->start, $this->end)) {
-            throw InvalidValueException::invalidEvent('DTEND is a ' . self::kind($this->end) . ' and DTSTART a ' . self::kind($this->start));
+            throw InvalidEventException::endOfAnotherKind();
         }
 
         if (self::position($this->end) < self::position($this->start)) {
-            throw InvalidValueException::invalidEvent('DTEND comes before DTSTART');
+            throw InvalidEventException::endBeforeStart();
         }
     }
 
@@ -139,13 +139,13 @@ final readonly class Event
     {
         foreach ($this->additions as $addition) {
             if ($addition->isDate !== $this->start->isDate) {
-                throw InvalidValueException::invalidEvent('an RDATE is a ' . self::kind($addition) . ' and DTSTART a ' . self::kind($this->start));
+                throw InvalidEventException::additionOfAnotherKind();
             }
         }
 
         foreach ($this->exclusions as $exclusion) {
             if ($this->start->isDate && !$exclusion->isDate) {
-                throw InvalidValueException::invalidEvent('an all-day event excludes dates, not times');
+                throw InvalidEventException::allDayExcludesTimes();
             }
         }
     }

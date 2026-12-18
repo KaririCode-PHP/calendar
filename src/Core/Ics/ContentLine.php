@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Calendar\Core\Ics;
 
-use KaririCode\Calendar\Exception\StreamRejectedException;
+use KaririCode\Calendar\Exception\MalformedLineException;
 
 // ── Core: ContentLine ────────────────────────────────────────────────
 // One property: its name, its parameters and its value.
@@ -66,7 +66,7 @@ final readonly class ContentLine
         $value = substr($text, $position);
 
         if (preg_match('/[\x00-\x08\x0A-\x1F\x7F]/', $value) === 1) {
-            throw StreamRejectedException::malformedLine($line, 'the value holds a control character');
+            throw MalformedLineException::controlCharacter($line);
         }
 
         return new self(name: $name, parameters: $parameters, value: $value, line: $line);
@@ -81,7 +81,7 @@ final readonly class ContentLine
     private static function name(string $text, int &$position, int $line): string
     {
         if (preg_match(self::NAME, $text, $match, 0, $position) !== 1) {
-            throw StreamRejectedException::malformedLine($line, 'a name of letters, digits and "-" was expected at column ' . ($position + 1));
+            throw MalformedLineException::nameExpected($line, $position + 1);
         }
 
         $position += strlen($match[0]);
@@ -112,7 +112,7 @@ final readonly class ContentLine
     private static function expect(string $text, int &$position, string $character, int $line): void
     {
         if (($text[$position] ?? '') !== $character) {
-            throw StreamRejectedException::malformedLine($line, '"' . $character . '" was expected at column ' . ($position + 1));
+            throw $character === ':' ? MalformedLineException::colonExpected($line, $position + 1) : MalformedLineException::equalsExpected($line, $position + 1);
         }
 
         ++$position;

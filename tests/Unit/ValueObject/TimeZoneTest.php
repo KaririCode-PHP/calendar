@@ -6,7 +6,7 @@ namespace KaririCode\Calendar\Tests\Unit\ValueObject;
 
 use DateTimeImmutable;
 use DateTimeZone;
-use KaririCode\Calendar\Exception\InvalidValueException;
+use KaririCode\Calendar\Exception\UnknownTimeZoneException;
 use KaririCode\Calendar\ValueObject\TimeZone;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -38,10 +38,13 @@ final class TimeZoneTest extends TestCase
     #[Test]
     public function anUnknownNameIsRefused(): void
     {
-        $this->expectException(InvalidValueException::class);
-        $this->expectExceptionMessage('[CAL_4941] The time zone "Eastern Standard Time" is neither in the IANA database nor defined by the stream.');
-
-        TimeZone::named('Eastern Standard Time');
+        try {
+            TimeZone::named('Eastern Standard Time');
+            self::fail('refused');
+        } catch (UnknownTimeZoneException $error) {
+            self::assertSame('[CAL_4941] The time zone is neither in the IANA database nor defined by the stream.', $error->getMessage());
+            self::assertSame('Eastern Standard Time', $error->timeZone, 'the id is data, not text of the message');
+        }
     }
 
     #[Test]
@@ -103,9 +106,14 @@ final class TimeZoneTest extends TestCase
     public function aFixedOffsetBeyondADayIsRefused(): void
     {
         self::assertSame('UTC-23:59:59', TimeZone::fixed(-86399)->id);
-        $this->expectException(InvalidValueException::class);
 
-        TimeZone::fixed(86400);
+        try {
+            TimeZone::fixed(86400);
+            self::fail('refused');
+        } catch (UnknownTimeZoneException $error) {
+            self::assertSame('[CAL_4941] A fixed time zone is at most 23:59:59 east or west of UTC.', $error->getMessage());
+            self::assertSame(86400, $error->offset);
+        }
     }
 
     #[Test]
@@ -128,24 +136,32 @@ final class TimeZoneTest extends TestCase
     #[Test]
     public function aDefinedZoneRefusesTransitionsOutOfOrderOrOutOfRange(): void
     {
-        foreach ([[[2000, 0], [1000, 3600]], [[1000, 90_000]]] as $transitions) {
+        $refusals = [
+            [[[2000, 0], [1000, 3600]], '[CAL_4941] A time zone the stream defines lists its transitions out of order.'],
+            [[[1000, 90_000]], '[CAL_4941] A time zone the stream defines has an offset beyond 23:59:59 east or west of UTC.'],
+        ];
+
+        foreach ($refusals as [$transitions, $message]) {
             try {
                 TimeZone::defined('Bad', 0, $transitions);
                 self::fail('refused');
-            } catch (InvalidValueException $error) {
-                self::assertStringContainsString('"Bad"', $error->getMessage());
+            } catch (UnknownTimeZoneException $error) {
+                self::assertSame($message, $error->getMessage());
+                self::assertSame('Bad', $error->timeZone);
             }
         }
 
         try {
             TimeZone::defined("Bad\xFF", 0, []);
             self::fail('a TZID that is not UTF-8');
-        } catch (InvalidValueException $error) {
-            self::assertStringContainsString('"Bad?"', $error->getMessage());
+        } catch (UnknownTimeZoneException $error) {
+            self::assertSame('[CAL_4941] The id of a time zone the stream defines is not UTF-8.', $error->getMessage());
+            self::assertSame('', $error->timeZone, 'bytes that are not UTF-8 are not kept');
         }
 
         self::assertSame(-86399, TimeZone::defined('Edge', 86399, [[0, -86399]])->offsetAt(0), 'a day less a second either way');
-        $this->expectException(InvalidValueException::class);
+        $this->expectException(UnknownTimeZoneException::class);
+        $this->expectExceptionMessage('has an offset beyond 23:59:59');
         TimeZone::defined('Bad', -90_000, []);
     }
 

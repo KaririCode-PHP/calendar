@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Calendar\Tests\Unit\ValueObject;
 
 use DateTimeImmutable;
-use KaririCode\Calendar\Exception\InvalidValueException;
+use KaririCode\Calendar\Exception\InvalidPeriodException;
 use KaririCode\Calendar\ValueObject\Duration;
 use KaririCode\Calendar\ValueObject\Period;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -54,8 +54,8 @@ final class DurationAndPeriodTest extends TestCase
     #[DataProvider('malformedDurations')]
     public function aDurationOutOfTheGrammarIsRefused(string $text): void
     {
-        $this->expectException(InvalidValueException::class);
-        $this->expectExceptionMessage('[CAL_4940] The period is not valid: "' . strtr($text, ["\n" => '\n']) . '" is not a duration of RFC 5545 §3.3.6.');
+        $this->expectException(InvalidPeriodException::class);
+        $this->expectExceptionMessage('[CAL_4940] The period is not valid: the text is not a duration of RFC 5545 §3.3.6.');
 
         Duration::parse($text);
     }
@@ -91,12 +91,12 @@ final class DurationAndPeriodTest extends TestCase
             try {
                 new Duration(days: $days, seconds: $seconds);
                 self::fail($days . ' ' . $seconds);
-            } catch (InvalidValueException $error) {
-                self::assertStringContainsString('from 0 to 999999 days', $error->getMessage());
+            } catch (InvalidPeriodException $error) {
+                self::assertSame('[CAL_4940] The period is not valid: a duration counts from 0 to 999999 days and from 0 to 999999999 seconds.', $error->getMessage());
             }
         }
 
-        $this->expectException(InvalidValueException::class);
+        $this->expectException(InvalidPeriodException::class);
         Duration::parse('PT999999999H');
     }
 
@@ -132,8 +132,8 @@ final class DurationAndPeriodTest extends TestCase
     #[Test]
     public function aPeriodThatEndsBeforeItStartsIsRefused(): void
     {
-        $this->expectException(InvalidValueException::class);
-        $this->expectExceptionMessage('[CAL_4940] The period is not valid: it ends at 1970-01-01T00:00:59+00:00, before it starts at 1970-01-01T00:01:00+00:00.');
+        $this->expectException(InvalidPeriodException::class);
+        $this->expectExceptionMessage('[CAL_4940] The period is not valid: it ends before it starts.');
 
         Period::between(60, 59);
     }

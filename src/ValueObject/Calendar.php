@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Calendar\ValueObject;
 
-use KaririCode\Calendar\Exception\InvalidValueException;
+use KaririCode\Calendar\Exception\InvalidEventException;
 
 // ── ValueObject: Calendar ────────────────────────────────────────────
 // A VCALENDAR: the events of one iCalendar object.
@@ -43,7 +43,7 @@ final readonly class Calendar
         public string $productId = self::PRODUCT_ID,
     ) {
         if ($productId === '' || preg_match('/[\x00-\x1F\x7F]/u', $productId) !== 0) {
-            throw InvalidValueException::invalidEvent('PRODID is UTF-8 text without control characters');
+            throw InvalidEventException::productIdNotText();
         }
 
         $keys = array_map(self::key(...), $events);
@@ -52,7 +52,7 @@ final readonly class Calendar
         if ($repeated !== null) {
             $event = $events[$repeated];
 
-            throw InvalidValueException::invalidEvent('two events share the UID ' . $event->uid . ($event->isOverride() ? ' and the recurrence id' : ''));
+            throw $event->isOverride() ? InvalidEventException::sharedRecurrence($event->uid) : InvalidEventException::sharedUid($event->uid);
         }
     }
 

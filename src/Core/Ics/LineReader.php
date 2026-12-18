@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace KaririCode\Calendar\Core\Ics;
 
 use KaririCode\Calendar\Configuration\CalendarLimits;
-use KaririCode\Calendar\Exception\StreamRejectedException;
+use KaririCode\Calendar\Exception\EmptyStreamException;
+use KaririCode\Calendar\Exception\InvalidEncodingException;
+use KaririCode\Calendar\Exception\LineTooLongException;
+use KaririCode\Calendar\Exception\MalformedLineException;
+use KaririCode\Calendar\Exception\StreamTooLargeException;
 
 // ── Core: LineReader ─────────────────────────────────────────────────
 // A stream of iCalendar text into its unfolded content lines.
@@ -54,7 +58,7 @@ final readonly class LineReader
 
             if ($text[0] === ' ' || $text[0] === "\t") {
                 if ($current === null) {
-                    throw StreamRejectedException::malformedLine($index + 1, 'the stream starts with a folded line');
+                    throw MalformedLineException::startsFolded($index + 1);
                 }
 
                 $current = [$current[0], $current[1] . substr($text, 1)];
@@ -67,7 +71,7 @@ final readonly class LineReader
             }
 
             if (strlen($current[1]) > $this->limits->maxLineBytes) {
-                throw StreamRejectedException::lineTooLong($current[0], $this->limits->maxLineBytes);
+                throw LineTooLongException::beyond($current[0], $this->limits->maxLineBytes);
             }
         }
 
@@ -90,15 +94,19 @@ final readonly class LineReader
     private function check(string $stream): void
     {
         if ($stream === '') {
-            throw StreamRejectedException::empty();
+            throw EmptyStreamException::noContent();
         }
 
         if (strlen($stream) > $this->limits->maxBytes) {
-            throw StreamRejectedException::tooLarge($this->limits->maxBytes);
+            throw StreamTooLargeException::beyond($this->limits->maxBytes);
         }
 
-        if (str_contains($stream, "\0") || !mb_check_encoding($stream, 'UTF-8')) {
-            throw StreamRejectedException::encoding();
+        if (str_contains($stream, "\0")) {
+            throw InvalidEncodingException::holdsNul();
+        }
+
+        if (!mb_check_encoding($stream, 'UTF-8')) {
+            throw InvalidEncodingException::notUtf8();
         }
     }
 }

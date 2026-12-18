@@ -8,7 +8,7 @@ use KaririCode\Calendar\Core\Recurrence\Bound;
 use KaririCode\Calendar\Core\Recurrence\Budget;
 use KaririCode\Calendar\Core\Recurrence\Plan;
 use KaririCode\Calendar\Core\Recurrence\Walker;
-use KaririCode\Calendar\Exception\StreamRejectedException;
+use KaririCode\Calendar\Exception\MissingPropertyException;
 use KaririCode\Calendar\ValueObject\Moment;
 use KaririCode\Calendar\ValueObject\RecurrenceRule;
 use KaririCode\Calendar\ValueObject\TimeZone;
@@ -58,7 +58,7 @@ final readonly class ZoneReader
         $starts = array_merge(...$observances);
 
         if ($starts === []) {
-            throw StreamRejectedException::missingProperty('STANDARD or DAYLIGHT', 'VTIMEZONE');
+            throw MissingPropertyException::noObservance();
         }
 
         usort($starts, static fn(array $first, array $second): int => $first[0] <=> $second[0]);

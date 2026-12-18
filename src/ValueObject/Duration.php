@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Calendar\ValueObject;
 
-use KaririCode\Calendar\Exception\InvalidValueException;
+use KaririCode\Calendar\Exception\InvalidPeriodException;
 
 // ── ValueObject: Duration ────────────────────────────────────────────
 // How long an event lasts, in nominal days and exact seconds.
@@ -43,7 +43,7 @@ final readonly class Duration
         public int $seconds = 0,
     ) {
         if ($days < 0 || $seconds < 0 || $days > 999_999 || $seconds > self::MAX_SECONDS) {
-            throw InvalidValueException::invalidPeriod('a duration counts from 0 to 999999 days and from 0 to 999999999 seconds');
+            throw InvalidPeriodException::durationOutOfRange();
         }
     }
 
@@ -51,7 +51,7 @@ final readonly class Duration
     public static function parse(string $text): self
     {
         if ($text === 'P' || $text === '+P' || preg_match(self::PATTERN, strtoupper($text), $parts) !== 1) {
-            throw InvalidValueException::invalidPeriod('"' . $text . '" is not a duration of RFC 5545 §3.3.6');
+            throw InvalidPeriodException::notDuration();
         }
 
         $number = static fn(int $index): int => (int) ($parts[$index] ?? '0');

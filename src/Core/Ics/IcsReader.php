@@ -6,7 +6,10 @@ namespace KaririCode\Calendar\Core\Ics;
 
 use KaririCode\Calendar\Configuration\CalendarLimits;
 use KaririCode\Calendar\Core\Recurrence\Budget;
+use KaririCode\Calendar\Exception\NotACalendarException;
 use KaririCode\Calendar\Exception\StreamRejectedException;
+use KaririCode\Calendar\Exception\UnsupportedFeatureException;
+use KaririCode\Calendar\Exception\UnsupportedVersionException;
 use KaririCode\Calendar\ValueObject\Calendar;
 
 // ── Core: IcsReader ──────────────────────────────────────────────────
@@ -60,19 +63,19 @@ final readonly class IcsReader
     private function check(Component $root): void
     {
         if ($root->name !== 'VCALENDAR') {
-            throw StreamRejectedException::notACalendar();
+            throw NotACalendarException::otherRoot();
         }
 
         $version = $root->required('VERSION')->value;
 
         if ($version !== '2.0') {
-            throw StreamRejectedException::unsupportedVersion($version);
+            throw UnsupportedVersionException::notRfc5545($version);
         }
 
         $scale = $root->one('CALSCALE');
 
         if ($scale !== null && strtoupper($scale->value) !== 'GREGORIAN') {
-            throw StreamRejectedException::unsupported('CALSCALE:' . $scale->value);
+            throw UnsupportedFeatureException::calendarScale($scale->value);
         }
     }
 }

@@ -6,7 +6,7 @@ namespace KaririCode\Calendar\Tests\Unit\ValueObject;
 
 use KaririCode\Calendar\Enum\Frequency;
 use KaririCode\Calendar\Enum\Weekday;
-use KaririCode\Calendar\Exception\InvalidValueException;
+use KaririCode\Calendar\Exception\InvalidRuleException;
 use KaririCode\Calendar\ValueObject\Moment;
 use KaririCode\Calendar\ValueObject\RecurrenceRule;
 use KaririCode\Calendar\ValueObject\TimeZone;
@@ -92,7 +92,7 @@ final class RecurrenceRuleTest extends TestCase
     #[DataProvider('invalid')]
     public function aRuleTheRfcForbidsIsRefused(string $text, string $reason): void
     {
-        $this->expectException(InvalidValueException::class);
+        $this->expectException(InvalidRuleException::class);
         $this->expectExceptionMessage('[CAL_4920] The recurrence rule is not valid: ' . $reason . '.');
 
         RecurrenceRule::parse($text);
@@ -104,15 +104,15 @@ final class RecurrenceRuleTest extends TestCase
     public static function invalid(): iterable
     {
         yield 'no FREQ' => ['INTERVAL=2', 'FREQ is required'];
-        yield 'an unknown FREQ' => ['FREQ=FORTNIGHTLY', 'FREQ=FORTNIGHTLY is not a frequency'];
+        yield 'an unknown FREQ' => ['FREQ=FORTNIGHTLY', 'FREQ is SECONDLY, MINUTELY, HOURLY, DAILY, WEEKLY, MONTHLY or YEARLY'];
         yield 'COUNT with UNTIL' => ['FREQ=DAILY;COUNT=2;UNTIL=20261224', 'COUNT and UNTIL exclude each other'];
-        yield 'INTERVAL 0' => ['FREQ=DAILY;INTERVAL=0', 'INTERVAL is a positive integer'];
-        yield 'COUNT 0' => ['FREQ=DAILY;COUNT=0', 'COUNT is a positive integer'];
-        yield 'INTERVAL too large' => ['FREQ=DAILY;INTERVAL=2147483648', 'INTERVAL is a positive integer'];
-        yield 'COUNT too large' => ['FREQ=DAILY;COUNT=9999999999', 'COUNT is a positive integer'];
-        yield 'a negative INTERVAL' => ['FREQ=DAILY;INTERVAL=-1', 'INTERVAL=-1 is not a positive integer'];
-        yield 'a part twice' => ['FREQ=DAILY;FREQ=WEEKLY', 'FREQ is repeated or is not a rule part of RFC 5545'];
-        yield 'an unknown part' => ['FREQ=DAILY;RSCALE=GREGORIAN', 'RSCALE is repeated or is not a rule part of RFC 5545'];
+        yield 'INTERVAL 0' => ['FREQ=DAILY;INTERVAL=0', 'INTERVAL takes integers from 1 to 2147483647'];
+        yield 'COUNT 0' => ['FREQ=DAILY;COUNT=0', 'COUNT takes integers from 1 to 2147483647'];
+        yield 'INTERVAL too large' => ['FREQ=DAILY;INTERVAL=2147483648', 'INTERVAL takes integers from 1 to 2147483647'];
+        yield 'COUNT too large' => ['FREQ=DAILY;COUNT=9999999999', 'COUNT takes integers from 1 to 2147483647'];
+        yield 'a negative INTERVAL' => ['FREQ=DAILY;INTERVAL=-1', 'INTERVAL is not a positive integer'];
+        yield 'a part twice' => ['FREQ=DAILY;FREQ=WEEKLY', 'FREQ appears more than once'];
+        yield 'an unknown part' => ['FREQ=DAILY;RSCALE=GREGORIAN', 'a rule part is not one of RFC 5545'];
         yield 'an empty part' => ['FREQ=DAILY;;COUNT=2', 'rule part 2 is not NAME=VALUE'];
         yield 'a trailing semicolon' => ['FREQ=DAILY;', 'rule part 2 is not NAME=VALUE'];
         yield 'no value' => ['FREQ=DAILY;COUNT=', 'rule part 2 is not NAME=VALUE'];
@@ -129,25 +129,44 @@ final class RecurrenceRuleTest extends TestCase
         yield 'BYMONTH 13' => ['FREQ=YEARLY;BYMONTH=13', 'BYMONTH takes integers from 1 to 12'];
         yield 'BYMONTH 0' => ['FREQ=YEARLY;BYMONTH=0', 'BYMONTH takes integers from 1 to 12'];
         yield 'BYSETPOS 0' => ['FREQ=MONTHLY;BYDAY=MO;BYSETPOS=0', 'BYSETPOS takes integers from -366 to 366, zero excluded'];
-        yield 'not a number' => ['FREQ=MONTHLY;BYMONTHDAY=1,x', 'BYMONTHDAY=X is not a list of integers'];
-        yield 'too many digits' => ['FREQ=MONTHLY;BYMONTHDAY=0001', 'BYMONTHDAY=0001 is not a list of integers'];
+        yield 'not a number' => ['FREQ=MONTHLY;BYMONTHDAY=1,x', 'BYMONTHDAY is not a list of integers'];
+        yield 'too many digits' => ['FREQ=MONTHLY;BYMONTHDAY=0001', 'BYMONTHDAY is not a list of integers'];
         yield 'an ordinal BYDAY on WEEKLY' => ['FREQ=WEEKLY;BYDAY=1MO', 'an ordinal BYDAY needs FREQ=MONTHLY, or FREQ=YEARLY without BYWEEKNO'];
         yield 'an ordinal BYDAY on DAILY' => ['FREQ=DAILY;BYDAY=-1MO', 'an ordinal BYDAY needs FREQ=MONTHLY, or FREQ=YEARLY without BYWEEKNO'];
         yield 'an ordinal BYDAY with BYWEEKNO' => ['FREQ=YEARLY;BYWEEKNO=1;BYDAY=1MO', 'an ordinal BYDAY needs FREQ=MONTHLY, or FREQ=YEARLY without BYWEEKNO'];
         yield 'an ordinal BYDAY before a plain one, with BYWEEKNO' => ['FREQ=YEARLY;BYWEEKNO=1;BYDAY=1MO,TU', 'an ordinal BYDAY needs FREQ=MONTHLY, or FREQ=YEARLY without BYWEEKNO'];
         yield 'BYMONTHDAY on WEEKLY' => ['FREQ=WEEKLY;BYMONTHDAY=1', 'BYMONTHDAY does not go with FREQ=WEEKLY'];
-        yield 'BYYEARDAY on DAILY' => ['FREQ=DAILY;BYYEARDAY=1', 'BYYEARDAY does not go with FREQ=DAILY'];
-        yield 'BYYEARDAY on WEEKLY' => ['FREQ=WEEKLY;BYYEARDAY=1', 'BYYEARDAY does not go with FREQ=WEEKLY'];
-        yield 'BYYEARDAY on MONTHLY' => ['FREQ=MONTHLY;BYYEARDAY=1', 'BYYEARDAY does not go with FREQ=MONTHLY'];
+        yield 'BYYEARDAY on DAILY' => ['FREQ=DAILY;BYYEARDAY=1', 'BYYEARDAY does not go with FREQ=DAILY, WEEKLY or MONTHLY'];
+        yield 'BYYEARDAY on WEEKLY' => ['FREQ=WEEKLY;BYYEARDAY=1', 'BYYEARDAY does not go with FREQ=DAILY, WEEKLY or MONTHLY'];
+        yield 'BYYEARDAY on MONTHLY' => ['FREQ=MONTHLY;BYYEARDAY=1', 'BYYEARDAY does not go with FREQ=DAILY, WEEKLY or MONTHLY'];
         yield 'BYWEEKNO on MONTHLY' => ['FREQ=MONTHLY;BYWEEKNO=1', 'BYWEEKNO needs FREQ=YEARLY'];
         yield 'BYSETPOS alone' => ['FREQ=MONTHLY;BYSETPOS=1', 'BYSETPOS needs another BYxxx rule part'];
-        yield 'an unknown WKST' => ['FREQ=WEEKLY;WKST=XX', 'WKST=XX is not a weekday'];
-        yield 'a bad UNTIL' => ['FREQ=DAILY;UNTIL=2026-12-24', 'UNTIL=2026-12-24 is neither DATE nor DATE-TIME text'];
-        yield 'a bad BYDAY' => ['FREQ=MONTHLY;BYDAY=FRIDAY', '"FRIDAY" is not a BYDAY value'];
-        yield 'BYDAY with a sign and no number' => ['FREQ=MONTHLY;BYDAY=+FR', '"+FR" is not a BYDAY value'];
-        yield 'BYDAY 0' => ['FREQ=MONTHLY;BYDAY=0FR', '"0FR" is not a BYDAY value'];
-        yield 'BYDAY 00' => ['FREQ=MONTHLY;BYDAY=00FR', '"00FR" is not a BYDAY value'];
+        yield 'an unknown WKST' => ['FREQ=WEEKLY;WKST=XX', 'WKST is MO, TU, WE, TH, FR, SA or SU'];
+        yield 'a bad UNTIL' => ['FREQ=DAILY;UNTIL=2026-12-24', 'UNTIL is neither DATE nor DATE-TIME text'];
+        yield 'a bad BYDAY' => ['FREQ=MONTHLY;BYDAY=FRIDAY', 'a BYDAY value is a weekday with an optional ordinal, such as MO or -1SU'];
+        yield 'BYDAY with a sign and no number' => ['FREQ=MONTHLY;BYDAY=+FR', 'a BYDAY value is a weekday with an optional ordinal, such as MO or -1SU'];
+        yield 'BYDAY 0' => ['FREQ=MONTHLY;BYDAY=0FR', 'a BYDAY value is a weekday with an optional ordinal, such as MO or -1SU'];
+        yield 'BYDAY 00' => ['FREQ=MONTHLY;BYDAY=00FR', 'a BYDAY value is a weekday with an optional ordinal, such as MO or -1SU'];
         yield 'BYDAY 54' => ['FREQ=YEARLY;BYDAY=54FR', 'a BYDAY ordinal runs from -53 to 53'];
+    }
+
+    #[Test]
+    public function aRefusedRulePartIsDataNotText(): void
+    {
+        try {
+            RecurrenceRule::parse('FREQ=DAILY;RSCALE=GREGORIAN');
+            self::fail('refused');
+        } catch (InvalidRuleException $error) {
+            self::assertSame('RSCALE', $error->part);
+            self::assertStringNotContainsString('RSCALE', $error->getMessage());
+        }
+
+        try {
+            RecurrenceRule::parse('FREQ=DAILY;;COUNT=2');
+            self::fail('refused');
+        } catch (InvalidRuleException $error) {
+            self::assertSame(2, $error->position);
+        }
     }
 
     #[Test]

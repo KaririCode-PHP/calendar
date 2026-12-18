@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Calendar\ValueObject;
 
 use DateTimeImmutable;
-use KaririCode\Calendar\Exception\InvalidValueException;
+use KaririCode\Calendar\Exception\InvalidPeriodException;
 
 // ── ValueObject: Occurrence ──────────────────────────────────────────
 // One instance of an event, placed on the time line.
@@ -42,7 +42,7 @@ final readonly class Occurrence
         public ?Moment $recurrenceId = null,
     ) {
         if ($end < $start) {
-            throw InvalidValueException::invalidPeriod('an occurrence ends before it starts');
+            throw InvalidPeriodException::occurrenceEndsBeforeStart();
         }
     }
 

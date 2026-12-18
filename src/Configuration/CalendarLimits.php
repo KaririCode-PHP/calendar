@@ -54,7 +54,7 @@ final readonly class CalendarLimits
 
         foreach ($settings as [$setting, $value, $ceiling]) {
             if ($value < 1 || $value > $ceiling) {
-                throw CalendarConfigurationException::invalidSetting($setting, 'runs from 1 to ' . $ceiling);
+                throw CalendarConfigurationException::outOfRange($setting, $ceiling);
             }
         }
     }
