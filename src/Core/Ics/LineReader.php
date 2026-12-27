@@ -57,7 +57,8 @@ final readonly class LineReader
             }
 
             if ($text[0] === ' ' || $text[0] === "\t") {
-                $current = self::fold(current: $current, physicalLine: $index + 1, text: $text);
+                $current ??= throw MalformedLineException::startsFolded($index + 1);
+                $current = [$current[0], $current[1] . substr($text, 1)];
             } else {
                 if ($current !== null) {
                     $lines[] = $current;
@@ -72,22 +73,6 @@ final readonly class LineReader
         }
 
         return $current === null ? $lines : [...$lines, $current];
-    }
-
-    /**
-     * Continue the current line while retaining its physical start number.
-     *
-     * @param array{int, string}|null $current
-     *
-     * @return array{int, string}
-     */
-    private static function fold(?array $current, int $physicalLine, string $text): array
-    {
-        if ($current === null) {
-            throw MalformedLineException::startsFolded($physicalLine);
-        }
-
-        return [$current[0], $current[1] . substr($text, 1)];
     }
 
     /**
