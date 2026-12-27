@@ -59,6 +59,34 @@ final class IcsReaderTest extends TestCase
     private const string FIXTURES = __DIR__ . '/../../../Fixture/Ics/';
 
     #[Test]
+    public function unfoldedLinesPreservePhysicalStartAndExactByteLimit(): void
+    {
+        $reader = new LineReader(new CalendarLimits(maxLineBytes: 6));
+
+        self::assertSame([[2, 'aéxyz'], [6, 'b']], $reader->lines("\u{FEFF}\r\naé\n x\r\tyz\n\nb"));
+    }
+
+    #[Test]
+    public function foldedFirstNonblankLineReportsItsPhysicalNumber(): void
+    {
+        $reader = new LineReader(new CalendarLimits());
+
+        $this->expectException(MalformedLineException::class);
+        $this->expectExceptionMessage('[CAL_4903] Content line 3 is malformed: the stream starts with a folded line.');
+        $reader->lines("\r\n\n\tfirst");
+    }
+
+    #[Test]
+    public function foldedOverflowReportsTheOriginalLine(): void
+    {
+        $reader = new LineReader(new CalendarLimits(maxLineBytes: 3));
+
+        $this->expectException(LineTooLongException::class);
+        $this->expectExceptionMessage('[CAL_4904] Content line 2 is longer than 3 bytes once unfolded.');
+        $reader->lines("\nabc\r\n d");
+    }
+
+    #[Test]
     public function aGoogleCalendarExportIsRead(): void
     {
         $calendar = self::read('google.ics');
