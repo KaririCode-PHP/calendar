@@ -601,7 +601,11 @@ the 24 types of `Core\Recurrence`, the helpers of `Core\Ics` and
 The tools come from [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit)
 (`kcode`): `devkit.php` pins them, `devkit.lock` locks what they install,
 and they run the configs committed at the root; `require-dev` is empty.
-Install kcode 1.9.0 once, on PHP 8.4, then:
+Install the [admitted DevKit 1.14.0 release](https://github.com/KaririCode-PHP/devkit/releases/tag/v1.14.0)
+on PHP 8.4, verifying its signed tag, release provenance, SHA-256 and attestation.
+It embeds Specification 4.10.1 and its first-party E-099 cognitive rule, retaining
+the same method ceiling. The historical component declaration remains unchanged
+pending independent admission.
 
 ```bash
 composer install    # the runtime, from composer.lock
