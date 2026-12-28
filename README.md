@@ -80,7 +80,7 @@ limits, and every refusal an exception with its own code.
 |---|---|
 | PHP | 8.4 or later, with ext-date and its time zone database |
 | kariricode/contract | ^2.16 |
-| kariricode/exception | ^2.1.14 |
+| kariricode/exception | `^2.1.14 || ^3.0` |
 | psr/clock | ^1.0 |
 
 ## Installation
@@ -90,6 +90,37 @@ composer require kariricode/calendar
 ```
 
 ## Usage
+
+Read an iCalendar document in a standalone PHP application. Save this
+example as `quickstart.php` in the Composer project and run it from that
+directory with `php quickstart.php`:
+
+```php
+require_once 'vendor/autoload.php';
+
+use KaririCode\Calendar\Core\Ics\IcsReader;
+
+$ics = implode("\r\n", [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Example//Calendar//EN',
+    'BEGIN:VEVENT',
+    'UID:team-meeting@example.com',
+    'DTSTAMP:20261228T080000Z',
+    'DTSTART:20261228T090000Z',
+    'DTEND:20261228T093000Z',
+    'SUMMARY:Team meeting',
+    'END:VEVENT',
+    'END:VCALENDAR',
+    '',
+]);
+
+$calendar = (new IcsReader())->read($ics);
+echo $calendar->events[0]->summary;
+// Team meeting
+```
+
+For an actual export, pass the file's contents to the same reader.
 
 Read a stream — a feed, an e-mail attachment, an upload — and expand it
 over a window. Occurrences come out by start, with overrides in place of

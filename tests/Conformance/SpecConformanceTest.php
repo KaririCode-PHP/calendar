@@ -578,7 +578,7 @@ final class SpecConformanceTest extends TestCase
         $composer = self::composer();
 
         self::assertSame(
-            ['php' => '^8.4', 'kariricode/contract' => '^2.16', 'kariricode/exception' => '^2.1.14', 'psr/clock' => '^1.0'],
+            ['php' => '^8.4', 'kariricode/contract' => '^2.16', 'kariricode/exception' => '^2.1.14 || ^3.0', 'psr/clock' => '^1.0'],
             self::at($composer, 'require'),
             'ADR-001: time zones from ext-date, the stamp of the writer through PSR-20, the container provider of kariricode/contract, and the families and the CAL block of kariricode/exception 2.1.14 (ADR-006)',
         );

@@ -8,6 +8,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Support the released Exception 3.0 package alongside Exception 2.1.14
+  without changing the runtime or the public calendar API.
+- Add a self-contained iCalendar quickstart to the README.
+
 - Adopt admitted KaririCode DevKit 1.14.0 and its first-party cognitive
   complexity rule (Specification 4.10.1, E-099), retaining the method ceiling
   of 15, the assurance profiles and all remaining locked tools.
