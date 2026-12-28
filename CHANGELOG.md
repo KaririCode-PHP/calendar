@@ -6,29 +6,37 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-28
+
+### Fixed
+
+- Composer requires `ext-mbstring`: events, time zones and the .ics text call it, so an installation without
+  it failed at run time.
+
 ### Changed
 
-- Support the released Exception 3.0 package alongside Exception 2.1.14
-  without changing the runtime or the public calendar API.
-- Add a self-contained iCalendar quickstart to the README.
-
-- Adopt admitted KaririCode DevKit 1.14.0 and its first-party cognitive
+- **`kariricode/exception` ^3.0 is required.** 2.x is no longer accepted, because its support ends.
+  Exception 3.0 changes no class, family, code or message of the exceptions of this package. Only code that
+  uses `InvalidCodeBlockException`, `InvalidErrorCodeTableException` or `InvalidFailureException` of
+  `kariricode/exception` may have to change: 3.0 replaces the last two by six classes, and every one is
+  built by a named constructor. See its
+  [upgrade guide](https://github.com/KaririCode-PHP/exception/blob/main/UPGRADE.md#upgrading-from-2x-to-30).
+- Adopt KaririCode DevKit 1.15.0 and its first-party cognitive
   complexity rule (Specification 4.10.1, E-099), retaining the method ceiling
   of 15, the assurance profiles and all remaining locked tools.
 - Verify both CI installers against their pinned signed tag, source commit,
   PHAR digest and attestation.
 - The tests that check a refusal form the PHPUnit group `fail-closed`, and
   `composer security` runs it.
+- The package declares KaririCode Specification 4.11.0 (`extra.kariricode.spec`), and its quality
+  record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md). CI runs the gates with
+  KaririCode DevKit 1.15.0, pinned by version and SHA-256.
 
 ### Documentation
 
 - The README opens with what the library is for, its use cases and its feature
-  families (Specification 4.11.0 §17.2, E-101).
-
-### Fixed
-
-- Composer requires `ext-mbstring`: events, time zones and the .ics text call it, so an installation without
-  it failed at run time.
+  families (Specification 4.11.0 §17.2, E-101), and its
+  quickstart is one self-contained iCalendar example.
 
 ## [2.1.1] - 2026-12-20
 

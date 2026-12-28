@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%201-blue)](SECURITY.md)
-[![Spec](https://img.shields.io/badge/Spec-4.8.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.8.1)
+[![Spec](https://img.shields.io/badge/Spec-4.11.0-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.11.0)
 
 iCalendar (RFC 5545): recurring events across time zones, `.ics` reading and writing, free/busy, slots and conflicts.
 
@@ -140,7 +140,7 @@ Calendar, Microsoft Graph or CalDAV: an adapter of yours implements
 | PHP | 8.4 or later, with ext-date and its time zone database |
 | ext-mbstring | any |
 | kariricode/contract | ^2.16 |
-| kariricode/exception | `^2.1.14` or `^3.0` |
+| kariricode/exception | `^3.0` or `^3.0` |
 | psr/clock | ^1.0 |
 
 ## Installation
@@ -573,7 +573,7 @@ Details: [docs/README.md](docs/README.md).
           │      EventSource         └─ TimeZone: IANA, VTIMEZONE, floating          └─ conflicts
           │      (Google, Graph, CalDAV, database: packages of their own)
           └─ IcsWriter ◀─ Calendar
-kariricode/exception ^2.1.14 || ^3.0   family bases · CAL 4900–4999
+kariricode/exception ^3.0   family bases · CAL 4900–4999
 ```
 
 The package reads and writes strings and returns values; it holds no state
@@ -640,11 +640,11 @@ try {
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 1 (`composer.json`, `extra.kariricode`). Its quality record is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md).
+This revision declares KaririCode Specification 4.11.0, ARFA 1.3 level 1 and ASVS 5.0 level 1 (`composer.json`, `extra.kariricode`). Its quality record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md).
 
 | Standard | Declared in `composer.json` |
 |---|---|
-| KaririCode Specification | 4.8.1 |
+| KaririCode Specification | 4.11.0 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 1 |
 | Error codes | CAL 4900–4999 |
@@ -660,7 +660,7 @@ requirements the package touches, with the tests behind them:
 The types marked `@api` are covered: within 2.x, a release does not remove or
 rename a type, a public method, a public property, a constant or an enum
 case, and does not change a signature in a way that breaks a caller
-(KaririCode Specification 4.8 §32.3). The promise also covers the codes of
+(KaririCode Specification 4.11.0 §32.3). The promise also covers the codes of
 `CalendarCode` and the defaults of `CalendarLimits`, which a release may
 only make stricter in a major version. Message texts are not part of it;
 the types of `Core\Recurrence`, the helpers of `Core\Ics` and
@@ -737,9 +737,10 @@ the exports of `tests/Fixture/Ics`.
 
 - [SPEC-001: the normative behaviour](docs/spec/SPEC-001-calendar.md)
 - [Architecture decision records](docs/adr) (7)
+- [QD-V4110-COMPLIANCE: kariricode/calendar 2.2.0](docs/quality/QD-V4110-COMPLIANCE.md)
 - [QD-V480-COMPLIANCE: kariricode/calendar](docs/quality/QD-V480-COMPLIANCE.md)
 - [QD-V460-COMPLIANCE: kariricode/calendar](docs/quality/QD-V460-COMPLIANCE.md)
-- [Compatibility with kariricode/exception 3](docs/quality/QD-EXCEPTION-3-COMPATIBILITY.md)
+- [Compatibility with kariricode/exception 3](docs/quality/QD-EXCEPTION-3-COMPATIBILITY.md): historical: the checks with `kariricode/exception` 2.x and 3.x, before 2.2.0 required 3.x
 - [KaririCode\Calendar — Documentation](docs/README.md)
 
 ## Security

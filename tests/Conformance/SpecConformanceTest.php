@@ -578,14 +578,14 @@ final class SpecConformanceTest extends TestCase
         $composer = self::composer();
 
         self::assertSame(
-            ['php' => '^8.4', 'ext-mbstring' => '*', 'kariricode/contract' => '^2.16', 'kariricode/exception' => '^2.1.14 || ^3.0', 'psr/clock' => '^1.0'],
+            ['php' => '^8.4', 'ext-mbstring' => '*', 'kariricode/contract' => '^2.16', 'kariricode/exception' => '^3.0', 'psr/clock' => '^1.0'],
             self::at($composer, 'require'),
             'ADR-001: time zones from ext-date, UTF-8 checks and folding through ext-mbstring, the stamp of the writer through PSR-20, the container provider of kariricode/contract, and the families and the CAL block of kariricode/exception 2.1.14 (ADR-006)',
         );
         // No QA tool in require-dev: the toolchain comes from devkit.php.
         self::assertNull(self::at($composer, 'require-dev'));
         self::assertSame(
-            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 1], 'spec' => '4.8.1', 'error-code-range' => 'CAL 4900–4999', 'providers' => [\KaririCode\Calendar\Provider\CalendarServiceProvider::class]],
+            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 1], 'spec' => '4.11.0', 'error-code-range' => 'CAL 4900–4999', 'providers' => [\KaririCode\Calendar\Provider\CalendarServiceProvider::class]],
             self::at($composer, 'extra', 'kariricode'),
             '§29.3 G4 and E-044',
         );

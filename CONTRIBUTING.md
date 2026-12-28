@@ -15,7 +15,7 @@ kcode assure --profile=fast   # while working: style, analysis, complexity, loop
 
 The tests that check a refusal carry the group `fail-closed`: `kcode test --group=fail-closed`. The suites need no service. `tests/Fixture/Ics` holds exports in the shape Google Calendar, Outlook and Apple Calendar write them; `tests/Fixture/Dateutil` holds 320 rules with the times python-dateutil gives, and `generate.py` beside it regenerates them (python-dateutil 2.9).
 
-## Code rules (KaririCode Specification 4.8.1)
+## Code rules (KaririCode Specification 4.11.0)
 
 - **Files.** `declare(strict_types=1)`, one type per file, PSR-4, PER Coding Style.
 - **Type docblocks.** Each states the domain role, its preconditions, thread-safety and side effects, a usage example and references (§17), and one tier of §32.3. The conformance suite checks the markers.

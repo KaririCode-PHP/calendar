@@ -1,5 +1,7 @@
 # Exception 3 dependency compatibility
 
+Historical record. From 2.2.0 on, the package requires `kariricode/exception` ^3.0 only.
+
 Incremental evidence for PR #5, based on
 `63f595932ed42eb71fb593fbb121e6d06538cf8e`. This record does not
 replace the §29.4 release quality record or certify admission.

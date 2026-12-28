@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-12-18
-**Specification:** KaririCode Specification 4.8.1, ARFA 1.3 level 1
+**Specification:** KaririCode Specification 4.11.0, ARFA 1.3 level 1
 
 The normative behaviour of the package. "MUST" and "MUST NOT" are used as in
 RFC 2119; each rule names the test class that checks it.
@@ -173,7 +173,7 @@ readonly (`SpecConformanceTest`).
 ## 9. Errors
 
 Codes come from block 4900–4999, prefix CAL, registered in kariricode/exception
-2.1.14 ([ADR-006](../adr/ADR-006-exceptions-and-the-cal-code-block.md),
+^3.0 ([ADR-006](../adr/ADR-006-exceptions-and-the-cal-code-block.md),
 `CodeBlockRegistryTest`, `ExceptionTest`). Each code MUST have one final
 class whose private constructor fixes it, on the kariricode/exception base of
 its family, and each rule one named constructor in a fixed text
@@ -208,4 +208,4 @@ refusal the reader turns into another is its previous exception.
 ## 11. Conformance
 
 `composer check` runs the gates of §29.1; the measured results of the
-release are in [QD-V480-COMPLIANCE](../quality/QD-V480-COMPLIANCE.md).
+release are in [QD-V4110-COMPLIANCE](../quality/QD-V4110-COMPLIANCE.md).

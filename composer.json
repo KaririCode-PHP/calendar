@@ -33,7 +33,7 @@
         "php": "^8.4",
         "ext-mbstring": "*",
         "kariricode/contract": "^2.16",
-        "kariricode/exception": "^2.1.14 || ^3.0",
+        "kariricode/exception": "^3.0",
         "psr/clock": "^1.0"
     },
     "autoload": {
@@ -60,7 +60,7 @@
                 "version": "5.0",
                 "level": 1
             },
-            "spec": "4.8.1",
+            "spec": "4.11.0",
             "error-code-range": "CAL 4900–4999",
             "providers": [
                 "KaririCode\\Calendar\\Provider\\CalendarServiceProvider"
