@@ -29,13 +29,19 @@ use KaririCode\Exception\ValidationException;
  *
  * Side effects: none.
  *
- * Example: `TimeZone::named('Mars/Olympus')` throws
- * notInDatabase('Mars/Olympus'). `TimeZone::fixed(90000)` throws
- * offsetOutOfRange(90000). a TZID in ISO-8859-1 with an accented letter
- * throws idNotUtf8(). a VTIMEZONE with TZOFFSETTO:+2500 throws
- * definedOffsetOutOfRange('Custom/Zone').
- * `TimeZone::defined('Custom/Zone', 0, [[200, 3600], [100, 0]])` throws
- * transitionsOutOfOrder('Custom/Zone').
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Calendar\Exception\UnknownTimeZoneException;
+ * use KaririCode\Calendar\ValueObject\TimeZone;
+ *
+ * try {
+ *     TimeZone::named('Mars/Olympus');
+ * } catch (UnknownTimeZoneException $refused) {
+ * }
+ *
+ * assert(isset($refused) && $refused->timeZone === 'Mars/Olympus');
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-006, ADR-007.

@@ -12,9 +12,9 @@ use Throwable;
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * Catching CalendarException catches every refusal of the package, whatever
- * its family: a stream that cannot be read, a value out of its rules, an
- * expansion over its budget, a setting.
+ * The one type to catch for every refusal of the package, whatever its family:
+ * a stream that cannot be read, a value out of its rules, an expansion over its
+ * budget, a setting.
  *
  * Preconditions: none.
  *
@@ -24,7 +24,18 @@ use Throwable;
  *
  * Example:
  *
- *     try { $calendar = $reader->read($ics); } catch (CalendarException $e) { ... }
+ * ```php
+ * use KaririCode\Calendar\Core\Ics\IcsReader;
+ * use KaririCode\Calendar\Exception\CalendarCode;
+ * use KaririCode\Calendar\Exception\CalendarException;
+ *
+ * try {
+ *     new IcsReader()->read('');
+ * } catch (CalendarException $refused) {
+ * }
+ *
+ * assert(isset($refused) && $refused->errorCode === CalendarCode::EmptyStream);
+ * ```
  *
  * References: ADR-006.
  *

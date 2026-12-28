@@ -34,12 +34,19 @@ use KaririCode\Calendar\Exception\InvalidEventException;
  *
  * Example:
  *
- *     $standup = new Event(
- *         uid: 'standup@example.com',
- *         start: Moment::of(new DateTimeImmutable('2026-12-21 09:00', new DateTimeZone('America/Sao_Paulo'))),
- *         duration: Duration::parse('PT15M'),
- *         rule: RecurrenceRule::parse('FREQ=WEEKLY;BYDAY=MO,WE,FR'),
- *     );
+ * ```php
+ * use KaririCode\Calendar\ValueObject\Duration;
+ * use KaririCode\Calendar\ValueObject\Event;
+ * use KaririCode\Calendar\ValueObject\Moment;
+ * use KaririCode\Calendar\ValueObject\RecurrenceRule;
+ * use KaririCode\Calendar\ValueObject\TimeZone;
+ *
+ * $start = Moment::parse('20261221T090000', TimeZone::named('America/Sao_Paulo'));
+ * $standup = new Event('standup@example.com', $start, duration: Duration::parse('PT15M'),
+ *     summary: 'Stand-up', rule: RecurrenceRule::parse('FREQ=WEEKLY;BYDAY=MO,WE,FR'));
+ *
+ * assert($standup->isRecurring() && !$standup->isAllDay() && $standup->isBusy());
+ * ```
  *
  * References: ADR-002; RFC 5545 §3.6.1, §3.8.2.2, §3.8.5.
  *

@@ -24,8 +24,23 @@ use KaririCode\Calendar\Exception\InvalidEventException;
  *
  * Example:
  *
- *     $calendar = new Calendar(events: [$standup, $review]);
- *     $calendar->with($retro)->events; // the three events
+ * ```php
+ * use KaririCode\Calendar\ValueObject\Calendar;
+ * use KaririCode\Calendar\ValueObject\Duration;
+ * use KaririCode\Calendar\ValueObject\Event;
+ * use KaririCode\Calendar\ValueObject\Moment;
+ * use KaririCode\Calendar\ValueObject\RecurrenceRule;
+ * use KaririCode\Calendar\ValueObject\TimeZone;
+ *
+ * $start = Moment::parse('20261221T090000', TimeZone::named('America/Sao_Paulo'));
+ * $standup = new Event('standup@example.com', $start, duration: Duration::parse('PT15M'),
+ *     summary: 'Stand-up', rule: RecurrenceRule::parse('FREQ=WEEKLY;BYDAY=MO,WE,FR'));
+ * $retro = new Event('retro@example.com', Moment::parse('20261223T180000Z'));
+ * $calendar = new Calendar([$standup])->with($retro);
+ *
+ * assert(count($calendar->events) === 2 && count($calendar->masters()) === 2);
+ * assert($calendar->overrides('standup@example.com') === []);
+ * ```
  *
  * References: ADR-003; RFC 5545 §3.4, §3.6, §3.8.4.7.
  *

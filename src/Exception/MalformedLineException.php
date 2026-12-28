@@ -27,12 +27,27 @@ use KaririCode\Exception\ProtocolException;
  *
  * Side effects: none.
  *
- * Example: a stream whose first line starts with a space throws
- * startsFolded(1). a SUMMARY whose value holds a form feed throws
- * controlCharacter(). a line ":value" throws nameExpected($line, 1). a
- * line "DTSTART;TZID:20260101" throws equalsExpected($line, 13). a line
- * "SUMMARY" throws colonExpected($line, 8). a line "BEGIN:V EVENT" throws
- * componentNameExpected().
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Calendar\Core\Ics\IcsReader;
+ * use KaririCode\Calendar\Exception\MalformedLineException;
+ *
+ * $ics = implode("\r\n", [
+ *     'BEGIN:VCALENDAR',
+ *     'VERSION:2.0',
+ *     'PRODID:-//Acme//Planner//EN',
+ *     'SUMMARY',
+ *     'END:VCALENDAR',
+ * ]);
+ *
+ * try {
+ *     new IcsReader()->read($ics);
+ * } catch (MalformedLineException $refused) {
+ * }
+ *
+ * assert(isset($refused) && $refused->contentLine === 4 && $refused->column === 8);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-006, ADR-007.

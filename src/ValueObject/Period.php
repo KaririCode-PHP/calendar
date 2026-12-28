@@ -26,8 +26,16 @@ use KaririCode\Calendar\Exception\InvalidPeriodException;
  *
  * Example:
  *
- *     $week = new Period(new DateTimeImmutable('2026-12-21T00:00:00Z'), new DateTimeImmutable('2026-12-28T00:00:00Z'));
- *     $week->seconds(); // 604800
+ * ```php
+ * use KaririCode\Calendar\ValueObject\Period;
+ *
+ * $nine = new DateTimeImmutable('2026-12-21T09:00:00Z');
+ * $first = new Period($nine, $nine->modify('+1 hour'));
+ * $second = new Period($first->end, $first->end->modify('+1 hour'));
+ *
+ * assert($first->seconds() === 3600);
+ * assert(!$first->overlaps($second) && !$first->contains($first->end));
+ * ```
  *
  * References: ADR-004; RFC 5545 §3.3.9.
  *

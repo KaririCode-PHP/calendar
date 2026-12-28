@@ -25,9 +25,24 @@ use KaririCode\Calendar\Exception\InvalidPeriodException;
  *
  * Example:
  *
- *     foreach ($expander->occurrences($calendar, $week) as $occurrence) {
- *         echo $occurrence->start->format('D H:i'), ' ', $occurrence->event->summary, "\n";
- *     }
+ * ```php
+ * use KaririCode\Calendar\Core\Expander;
+ * use KaririCode\Calendar\ValueObject\Duration;
+ * use KaririCode\Calendar\ValueObject\Event;
+ * use KaririCode\Calendar\ValueObject\Moment;
+ * use KaririCode\Calendar\ValueObject\Period;
+ *
+ * $review = new Event('review@example.com', Moment::parse('20261221T100000Z'),
+ *     duration: Duration::parse('PT1H'));
+ * $morning = new Period(
+ *     new DateTimeImmutable('2026-12-21T09:00:00Z'),
+ *     new DateTimeImmutable('2026-12-21T12:00:00Z'),
+ * );
+ * [$occurrence] = new Expander()->expand($review, $morning);
+ *
+ * assert($occurrence->start->format('D H:i') === 'Mon 10:00' && $occurrence->isBusy());
+ * assert($occurrence->period()->seconds() === 3600);
+ * ```
  *
  * References: ADR-002; RFC 5545 §3.8.4.4, §3.8.5.3.
  *

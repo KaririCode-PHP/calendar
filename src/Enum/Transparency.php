@@ -23,7 +23,19 @@ namespace KaririCode\Calendar\Enum;
  *
  * Example:
  *
- *     Transparency::from('TRANSPARENT');
+ * ```php
+ * use KaririCode\Calendar\Enum\Transparency;
+ * use KaririCode\Calendar\ValueObject\Event;
+ * use KaririCode\Calendar\ValueObject\Moment;
+ *
+ * $reminder = new Event(
+ *     'payday@example.com',
+ *     Moment::date(2026, 12, 30),
+ *     transparency: Transparency::Transparent,
+ * );
+ *
+ * assert(!$reminder->isBusy() && $reminder->transparency->value === 'TRANSPARENT');
+ * ```
  *
  * References: ADR-004; RFC 5545 §3.8.2.7.
  *

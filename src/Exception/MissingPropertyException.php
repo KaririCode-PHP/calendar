@@ -29,8 +29,30 @@ use KaririCode\Exception\ProtocolException;
  *
  * Side effects: none.
  *
- * Example: a VEVENT without UID throws in('UID', 'VEVENT'). a VTIMEZONE
- * without STANDARD and DAYLIGHT throws noObservance().
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Calendar\Core\Ics\IcsReader;
+ * use KaririCode\Calendar\Exception\MissingPropertyException;
+ *
+ * $ics = implode("\r\n", [
+ *     'BEGIN:VCALENDAR',
+ *     'VERSION:2.0',
+ *     'PRODID:-//Acme//Planner//EN',
+ *     'BEGIN:VEVENT',
+ *     'DTSTAMP:20261201T000000Z',
+ *     'DTSTART:20261221T130000Z',
+ *     'END:VEVENT',
+ *     'END:VCALENDAR',
+ * ]);
+ *
+ * try {
+ *     new IcsReader()->read($ics);
+ * } catch (MissingPropertyException $refused) {
+ * }
+ *
+ * assert(isset($refused) && $refused->property === 'UID' && $refused->component === 'VEVENT');
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-006, ADR-007.

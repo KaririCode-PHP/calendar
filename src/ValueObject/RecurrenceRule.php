@@ -30,8 +30,14 @@ use KaririCode\Calendar\Exception\InvalidValueException;
  *
  * Example:
  *
- *     $rule = RecurrenceRule::parse('FREQ=MONTHLY;BYDAY=-1FR;COUNT=6');
- *     $rule->format(); // FREQ=MONTHLY;COUNT=6;BYDAY=-1FR
+ * ```php
+ * use KaririCode\Calendar\ValueObject\RecurrenceRule;
+ *
+ * $rule = RecurrenceRule::parse('FREQ=MONTHLY;BYDAY=-1FR;COUNT=6');
+ *
+ * assert($rule->count === 6 && $rule->byDay[0]->ordinal === -1);
+ * assert($rule->format() === 'FREQ=MONTHLY;COUNT=6;BYDAY=-1FR');
+ * ```
  *
  * References: ADR-002; RFC 5545 §3.3.10, §3.8.5.3.
  *

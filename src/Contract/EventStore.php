@@ -25,8 +25,27 @@ use KaririCode\Calendar\ValueObject\Moment;
  *
  * Example:
  *
- *     $store->save($standup);
- *     $store->remove('standup@example.com');
+ * ```php
+ * use KaririCode\Calendar\Contract\EventStore;
+ * use KaririCode\Calendar\ValueObject\Event;
+ * use KaririCode\Calendar\ValueObject\Moment;
+ *
+ * $store = new class implements EventStore {
+ *     public array $events = [];
+ *     public function save(Event $event): void
+ *     {
+ *         $this->events[$event->uid] = $event;
+ *     }
+ *     public function remove(string $uid, ?Moment $recurrenceId = null): void
+ *     {
+ *         unset($this->events[$uid]);
+ *     }
+ * };
+ * $store->save(new Event('standup@example.com', Moment::parse('20261221T120000Z')));
+ * $store->remove('standup@example.com');
+ *
+ * assert($store->events === []);
+ * ```
  *
  * References: ADR-001; SPEC-001 §4.
  *

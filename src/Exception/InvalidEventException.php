@@ -29,17 +29,23 @@ use KaririCode\Exception\ValidationException;
  *
  * Side effects: none.
  *
- * Example: `new Calendar([], '')` throws productIdNotText(). two events
- * with the UID a@example.com throw sharedUid('a@example.com'). two
- * overrides of one recurrence throw sharedRecurrence('a@example.com').
- * `new Event('', $start)` throws uidNotText(). a SUMMARY in ISO-8859-1
- * throws textNotUtf8(). `new Event('a', $start, sequence: -1)` throws
- * negativeSequence(). an event with both DTEND and DURATION throws
- * endAndDuration(). an all-day event of PT12H throws allDayPartOfDay(). a
- * DTEND date after a DTSTART time throws endOfAnotherKind(). DTEND an hour
- * before DTSTART throws endBeforeStart(). an RDATE date on an event that
- * starts at a time throws additionOfAnotherKind(). an EXDATE time on an
- * all-day event throws allDayExcludesTimes().
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Calendar\Exception\InvalidEventException;
+ * use KaririCode\Calendar\ValueObject\Calendar;
+ * use KaririCode\Calendar\ValueObject\Event;
+ * use KaririCode\Calendar\ValueObject\Moment;
+ *
+ * $event = new Event('a@example.com', Moment::parse('20261221T130000Z'));
+ *
+ * try {
+ *     new Calendar([$event, $event]);
+ * } catch (InvalidEventException $refused) {
+ * }
+ *
+ * assert(isset($refused) && $refused->uid === 'a@example.com');
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-006, ADR-007.

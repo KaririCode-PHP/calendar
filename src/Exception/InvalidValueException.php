@@ -29,11 +29,18 @@ namespace KaririCode\Calendar\Exception;
  *
  * Example:
  *
- *     try {
- *         $rule = RecurrenceRule::parse($input);
- *     } catch (InvalidValueException $e) {
- *         return $form->error($e->errorCode);
- *     }
+ * ```php
+ * use KaririCode\Calendar\Exception\CalendarCode;
+ * use KaririCode\Calendar\Exception\InvalidValueException;
+ * use KaririCode\Calendar\ValueObject\Duration;
+ *
+ * try {
+ *     Duration::parse('1 hour');
+ * } catch (InvalidValueException $refused) {
+ * }
+ *
+ * assert(isset($refused) && $refused->errorCode === CalendarCode::InvalidPeriod);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4; ADR-006, ADR-007.
  *

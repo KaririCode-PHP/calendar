@@ -30,9 +30,28 @@ use KaririCode\Exception\ProtocolException;
  *
  * Side effects: none.
  *
- * Example: END:VTODO inside a VEVENT throws wrongEnd($line, 'VEVENT'). a
- * VEVENT without END:VEVENT throws notClosed($line, 'VEVENT'). a stream
- * that starts with SUMMARY:x throws outsideComponent(1, 'SUMMARY').
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Calendar\Core\Ics\IcsReader;
+ * use KaririCode\Calendar\Exception\UnbalancedComponentException;
+ *
+ * $ics = implode("\r\n", [
+ *     'BEGIN:VCALENDAR',
+ *     'VERSION:2.0',
+ *     'PRODID:-//Acme//Planner//EN',
+ *     'BEGIN:VEVENT',
+ *     'END:VTODO',
+ *     'END:VCALENDAR',
+ * ]);
+ *
+ * try {
+ *     new IcsReader()->read($ics);
+ * } catch (UnbalancedComponentException $refused) {
+ * }
+ *
+ * assert(isset($refused) && $refused->name === 'VEVENT' && $refused->contentLine === 5);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-006, ADR-007.

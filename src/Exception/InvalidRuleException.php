@@ -28,25 +28,19 @@ use Throwable;
  *
  * Side effects: none.
  *
- * Example: `RecurrenceRule::parse('COUNT=3')` throws frequencyMissing().
- * `RecurrenceRule::parse('FREQ=OFTEN')` throws unknownFrequency().
- * `RecurrenceRule::parse('FREQ=WEEKLY;WKST=XX')` throws
- * unknownWeekStart(). `RecurrenceRule::parse('FREQ=DAILY;COUNT=-1')`
- * throws notPositiveInteger('COUNT'). BYHOUR=24 throws
- * outOfRange('BYHOUR', 0, 23). BYMONTHDAY=0 throws
- * outOfRangeOrZero('BYMONTHDAY', -31, 31).
- * `RecurrenceRule::parse('FREQ=DAILY;COUNT=3;UNTIL=20260101')` throws
- * countWithUntil(). FREQ=WEEKLY;BYDAY=1MO throws ordinalDayFrequency().
- * FREQ=WEEKLY;BYMONTHDAY=1 throws monthDayWeekly().
- * FREQ=MONTHLY;BYYEARDAY=1 throws yearDayFrequency().
- * FREQ=MONTHLY;BYWEEKNO=1 throws weekNoNotYearly().
- * FREQ=MONTHLY;BYSETPOS=1 throws bySetPosAlone(). FREQ=DAILY;;COUNT=2
- * throws notNameValue(2). FREQ=DAILY;COUNT=2;COUNT=3 throws
- * repeatedPart('COUNT'). FREQ=DAILY;EVERY=2 throws unknownPart('EVERY').
- * BYHOUR=nine throws notIntegerList('BYHOUR'). UNTIL=tomorrow throws
- * untilNotMoment($refusal), the refusal of Moment::parse() chained. `new
- * WeekdayNum(Weekday::Monday, 60)` throws ordinalOutOfRange().
- * `WeekdayNum::parse('MONDAY')` throws notWeekdayNum().
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Calendar\Exception\InvalidRuleException;
+ * use KaririCode\Calendar\ValueObject\RecurrenceRule;
+ *
+ * try {
+ *     RecurrenceRule::parse('FREQ=DAILY;BYHOUR=24');
+ * } catch (InvalidRuleException $refused) {
+ * }
+ *
+ * assert(isset($refused) && $refused->part === 'BYHOUR' && $refused->high === 23);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-006, ADR-007.

@@ -27,7 +27,20 @@ use KaririCode\Exception\ProtocolException;
  *
  * Side effects: none.
  *
- * Example: `$reader->read('')` throws noContent().
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Calendar\Core\Ics\IcsReader;
+ * use KaririCode\Calendar\Exception\CalendarCode;
+ * use KaririCode\Calendar\Exception\EmptyStreamException;
+ *
+ * try {
+ *     new IcsReader()->read('');
+ * } catch (EmptyStreamException $refused) {
+ * }
+ *
+ * assert(isset($refused) && $refused->errorCode === CalendarCode::EmptyStream);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-006, ADR-007.

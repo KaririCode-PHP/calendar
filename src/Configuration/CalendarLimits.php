@@ -27,7 +27,15 @@ use KaririCode\Calendar\Exception\CalendarConfigurationException;
  *
  * Example:
  *
- *     $limits = new CalendarLimits(maxBytes: 1048576, maxOccurrences: 2000);
+ * ```php
+ * use KaririCode\Calendar\Configuration\CalendarLimits;
+ * use KaririCode\Calendar\Core\Ics\IcsReader;
+ *
+ * $limits = new CalendarLimits(maxBytes: 1_048_576, maxOccurrences: 2000);
+ * $reader = new IcsReader($limits);
+ *
+ * assert($limits->maxOccurrences === 2000 && $limits->maxDepth === 8);
+ * ```
  *
  * References: ADR-003; ASVS 5.0 V15.2.2, V5.2.1.
  *

@@ -27,8 +27,32 @@ use KaririCode\Exception\ProtocolException;
  *
  * Side effects: none.
  *
- * Example: a VALARM nested nine levels down read with maxDepth 8 throws
- * beyond($line, 8).
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Calendar\Configuration\CalendarLimits;
+ * use KaririCode\Calendar\Core\Ics\IcsReader;
+ * use KaririCode\Calendar\Exception\NestingTooDeepException;
+ *
+ * $ics = implode("\r\n", [
+ *     'BEGIN:VCALENDAR',
+ *     'VERSION:2.0',
+ *     'PRODID:-//Acme//Planner//EN',
+ *     'BEGIN:VEVENT',
+ *     'UID:review@example.com',
+ *     'DTSTAMP:20261201T000000Z',
+ *     'DTSTART:20261221T130000Z',
+ *     'END:VEVENT',
+ *     'END:VCALENDAR',
+ * ]);
+ *
+ * try {
+ *     new IcsReader(new CalendarLimits(maxDepth: 1))->read($ics);
+ * } catch (NestingTooDeepException $refused) {
+ * }
+ *
+ * assert(isset($refused) && $refused->limit === 1);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-006, ADR-007.

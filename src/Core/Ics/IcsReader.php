@@ -34,8 +34,26 @@ use KaririCode\Calendar\ValueObject\Calendar;
  *
  * Example:
  *
- *     $calendar = (new IcsReader())->read((string) file_get_contents('team.ics'));
- *     count($calendar->events);
+ * ```php
+ * use KaririCode\Calendar\Core\Ics\IcsReader;
+ *
+ * $ics = implode("\r\n", [
+ *     'BEGIN:VCALENDAR',
+ *     'VERSION:2.0',
+ *     'PRODID:-//Acme//Planner//EN',
+ *     'BEGIN:VEVENT',
+ *     'UID:review@example.com',
+ *     'DTSTAMP:20261201T000000Z',
+ *     'DTSTART:20261221T130000Z',
+ *     'SUMMARY:Sprint review',
+ *     'END:VEVENT',
+ *     'END:VCALENDAR',
+ * ]);
+ * $calendar = new IcsReader()->read($ics);
+ *
+ * assert($calendar->events[0]->summary === 'Sprint review');
+ * assert($calendar->events[0]->start->format() === '20261221T130000Z');
+ * ```
  *
  * References: ADR-003; ADR-005; RFC 5545 §3.4, §3.6, §3.7; ASVS 5.0
  * V2.2.1, V15.2.2.

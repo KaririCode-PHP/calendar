@@ -24,7 +24,15 @@ namespace KaririCode\Calendar\Enum;
  *
  * Example:
  *
- *     Frequency::from('WEEKLY')->rank(); // 2
+ * ```php
+ * use KaririCode\Calendar\Enum\Frequency;
+ * use KaririCode\Calendar\ValueObject\RecurrenceRule;
+ *
+ * $rule = RecurrenceRule::parse('FREQ=WEEKLY;BYDAY=MO');
+ *
+ * assert($rule->frequency === Frequency::Weekly);
+ * assert(Frequency::Weekly->rank() < Frequency::Daily->rank());
+ * ```
  *
  * References: ADR-002; RFC 5545 §3.3.10.
  *

@@ -29,8 +29,15 @@ use KaririCode\Calendar\Exception\InvalidPeriodException;
  *
  * Example:
  *
- *     $start = Moment::of(new DateTimeImmutable('2026-12-21 09:00', new DateTimeZone('America/Sao_Paulo')));
- *     $start->timestamp(); // 1797854400
+ * ```php
+ * use KaririCode\Calendar\ValueObject\Moment;
+ *
+ * $nine = new DateTimeImmutable('2026-12-21 09:00', new DateTimeZone('America/Sao_Paulo'));
+ * $start = Moment::of($nine);
+ *
+ * assert($start->format() === '20261221T090000' && $start->zone->id === 'America/Sao_Paulo');
+ * assert($start->inUtc()->format() === '20261221T120000Z');
+ * ```
  *
  * References: ADR-005; RFC 5545 §3.3.4, §3.3.5.
  *

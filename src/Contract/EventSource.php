@@ -26,7 +26,26 @@ use KaririCode\Calendar\ValueObject\Period;
  *
  * Example:
  *
- *     $calendar = new Calendar(events: [...$source->events($week)]);
+ * ```php
+ * use KaririCode\Calendar\Contract\EventSource;
+ * use KaririCode\Calendar\Core\Expander;
+ * use KaririCode\Calendar\ValueObject\Calendar;
+ * use KaririCode\Calendar\ValueObject\Event;
+ * use KaririCode\Calendar\ValueObject\Moment;
+ * use KaririCode\Calendar\ValueObject\Period;
+ *
+ * // An adapter over the application's storage; this one holds a single event in memory
+ * $source = new class implements EventSource {
+ *     public function events(Period $window): iterable
+ *     {
+ *         yield new Event('demo@example.com', Moment::parse('20261222T140000Z'));
+ *     }
+ * };
+ * $week = new Period(new DateTimeImmutable('2026-12-21Z'), new DateTimeImmutable('2026-12-28Z'));
+ * $calendar = new Calendar(events: [...$source->events($week)]);
+ *
+ * assert(count(new Expander()->occurrences($calendar, $week)) === 1);
+ * ```
  *
  * References: ADR-001; SPEC-001 §4.
  *

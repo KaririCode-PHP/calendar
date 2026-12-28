@@ -30,10 +30,27 @@ use KaririCode\Exception\ProtocolException;
  *
  * Side effects: none.
  *
- * Example: RDATE;VALUE=PERIOD:... throws periodValues('RDATE').
- * CALSCALE:CHINESE throws calendarScale('CHINESE'). a VEVENT with EXRULE
- * throws exrule(). RECURRENCE-ID;RANGE=THISANDFUTURE:... throws
- * rangedRecurrenceId().
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Calendar\Core\Ics\IcsReader;
+ * use KaririCode\Calendar\Exception\UnsupportedFeatureException;
+ *
+ * $ics = implode("\r\n", [
+ *     'BEGIN:VCALENDAR',
+ *     'VERSION:2.0',
+ *     'PRODID:-//Acme//Planner//EN',
+ *     'CALSCALE:CHINESE',
+ *     'END:VCALENDAR',
+ * ]);
+ *
+ * try {
+ *     new IcsReader()->read($ics);
+ * } catch (UnsupportedFeatureException $refused) {
+ * }
+ *
+ * assert(isset($refused) && $refused->scale === 'CHINESE');
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-006, ADR-007.

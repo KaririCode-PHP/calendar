@@ -24,7 +24,15 @@ use KaririCode\Calendar\Exception\InvalidRuleException;
  *
  * Example:
  *
- *     WeekdayNum::parse('-1FR')->ordinal; // -1
+ * ```php
+ * use KaririCode\Calendar\Enum\Weekday;
+ * use KaririCode\Calendar\ValueObject\WeekdayNum;
+ *
+ * $lastFriday = WeekdayNum::parse('-1FR');
+ *
+ * assert($lastFriday->ordinal === -1 && $lastFriday->weekday === Weekday::Friday);
+ * assert(new WeekdayNum(Weekday::Tuesday, 2)->format() === '2TU');
+ * ```
  *
  * References: ADR-002; RFC 5545 §3.3.10 (weekdaynum).
  *

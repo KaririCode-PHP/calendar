@@ -27,9 +27,26 @@ use KaririCode\Exception\ProtocolException;
  *
  * Side effects: none.
  *
- * Example: a stream of blank lines throws noContentLine(). a second
- * VCALENDAR after the first throws contentAfterEnd(). a stream that starts
- * with BEGIN:VEVENT throws otherRoot().
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Calendar\Core\Ics\IcsReader;
+ * use KaririCode\Calendar\Exception\CalendarCode;
+ * use KaririCode\Calendar\Exception\NotACalendarException;
+ *
+ * $ics = implode("\r\n", [
+ *     'BEGIN:VEVENT',
+ *     'UID:a@example.com',
+ *     'END:VEVENT',
+ * ]);
+ *
+ * try {
+ *     new IcsReader()->read($ics);
+ * } catch (NotACalendarException $refused) {
+ * }
+ *
+ * assert(isset($refused) && $refused->errorCode === CalendarCode::NotACalendar);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-006, ADR-007.
