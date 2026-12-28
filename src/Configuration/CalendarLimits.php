@@ -15,9 +15,10 @@ use KaririCode\Calendar\Exception\CalendarConfigurationException;
  * is read only up to maxBytes, with no unfolded content line longer than
  * maxLineBytes, no more than maxComponents components nested no deeper
  * than maxDepth. An expansion returns at most maxOccurrences occurrences
- * and spends at most maxSteps steps across all the rules it walks. The
- * defaults hold a busy calendar of several years and refuse a stream
- * built to exhaust the process.
+ * and spends at most maxSteps steps across all the rules it walks; so
+ * does the reading of the time zones of a stream. The defaults hold a
+ * busy calendar of several years. They count bytes, components and steps,
+ * not memory: choose maxBytes for the memory_limit of the process.
  *
  * Preconditions: every limit from 1 to its ceiling.
  *

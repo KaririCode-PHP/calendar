@@ -158,7 +158,7 @@ readonly (`SpecConformanceTest`).
    of a defined zone MUST be refused when they are not (`EventTest`,
    `TimeZoneTest`).
 4. What the writer emits, the reader MUST read back to the same
-   occurrences (`IcsWriterTest`).
+   occurrences, within the limits of §10 (`IcsWriterTest`).
 
 ## 8. Availability
 
@@ -203,7 +203,13 @@ refusal the reader turns into another is its previous exception.
 - Leap seconds are not expanded (BYSECOND=60 is refused).
 - Properties the model has no place for do not survive a read and a write.
 - A VTIMEZONE observance without COUNT is followed to 2199; the writer
-  describes a zone for ten years past its last use.
+  describes a zone for ten years past its last use, and the last offset holds
+  after it for a zone that only the stream defines.
+- One TZID has one definition: the reader takes the last one of a stream, and
+  the writer the first one of a calendar.
+- The writer has no limits: a text longer than `maxLineBytes` is written, and a
+  reader with that limit refuses it.
+- `CalendarLimits` counts bytes, components and steps, not memory or seconds.
 
 ## 11. Conformance
 

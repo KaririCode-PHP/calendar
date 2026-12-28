@@ -140,7 +140,7 @@ Calendar, Microsoft Graph or CalDAV: an adapter of yours implements
 | PHP | 8.4 or later, with ext-date and its time zone database |
 | ext-mbstring | any |
 | kariricode/contract | ^2.16 |
-| kariricode/exception | `^3.0` or `^3.0` |
+| kariricode/exception | `^3.0` |
 | psr/clock | ^1.0 |
 
 ## Installation
@@ -424,8 +424,7 @@ foreach ((new Availability())->conflicts([$booking('Design review', '09:00', '10
 ## Resource limits
 
 `CalendarLimits` bounds what one stream and one expansion may cost. The
-defaults hold a busy calendar of several years and refuse input built to
-exhaust the process.
+defaults hold a busy calendar of several years.
 
 | Limit | Default | Bounds |
 |---|---|---|
@@ -434,7 +433,21 @@ exhaust the process.
 | `maxComponents` | 20 000 | the components of a stream |
 | `maxDepth` | 8 | the nesting of components |
 | `maxOccurrences` | 10 000 | the occurrences of one expansion; the slots and conflicts of one call |
-| `maxSteps` | 2 000 000 | the steps the rules of one expansion may walk |
+| `maxSteps` | 2 000 000 | the steps the rules of one expansion may walk, and those of the time zones of one stream |
+
+The limits count bytes, components and steps, not memory or seconds. Choose
+them for the process that reads:
+
+- **Memory.** An ordinary export takes about 13 times its size while it is
+  read, and a stream can need up to 170 times its size. With PHP's default
+  `memory_limit` of 128M, read files of strangers with a `maxBytes` of 512 KiB.
+  When the memory runs out, PHP ends the process: there is no exception to
+  catch.
+- **Time.** A call that spends all the default steps runs for about ten seconds
+  on PHP 8.4 without JIT. Lower `maxSteps` where a request must answer sooner.
+- **Writing.** `IcsWriter` has no limits. It describes each time zone for every
+  year between its first and its last use, so check the years of an imported
+  calendar before you write it again.
 
 ```php
 use KaririCode\Calendar\Configuration\CalendarLimits;
@@ -543,7 +556,14 @@ declared one.
   ([ADR-004](docs/adr/ADR-004-free-busy-slots-and-conflicts.md)).
 - Properties the model has no place for do not survive a read and a write.
 - A VTIMEZONE rule without COUNT is followed to 2199; the writer describes
-  a zone for ten years past its last use.
+  a zone for ten years past its last use. PHP reads an IANA zone from its own
+  database, so this matters for a zone that only the file defines: an event
+  without end can be an hour off after those ten years when the written file is
+  read again.
+- One TZID has one definition. A stream that defines it twice is read with the
+  last one, and the writer keeps the first: when you put together events of two
+  files that define one TZID in two ways, write them to separate files, or the
+  events of the second move to another time.
 
 [SPEC-001 §10](docs/spec/SPEC-001-calendar.md#10-known-limits) lists what the
 model leaves out.

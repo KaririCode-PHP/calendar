@@ -64,6 +64,12 @@ package defends these things:
 | A value read two ways — a date read as a time, an unknown zone read as UTC, an excluded date ignored | refused rather than guessed: VALUE must agree with the text, a TZID must be known or defined, a property that may appear once appears once (CAL_4908–CAL_4910, CAL_4941) |
 | Text that breaks the stream when written back: new lines, separators, control characters, bytes that are not UTF-8 | escaped as TEXT, quoted as parameters, control characters dropped, lines folded without splitting a character; text that is not UTF-8 refused when the event, the calendar or the zone is built (CAL_4941, CAL_4942) |
 
+What remains: the limits count bytes, components and steps, not memory or
+seconds. Within the defaults, one stream can need several hundred megabytes and
+one expansion about ten seconds, and when the memory runs out, PHP ends the
+process without an exception. The README gives values for files of strangers
+([Resource limits](README.md#resource-limits)). Writing has no limits.
+
 Out of scope, by design:
 
 - Fetching: the package reads strings; download feeds with a size limit,
@@ -85,7 +91,7 @@ is summarized here; the authoritative wording is in
 | Requirement | Level | What the package does | Left to the application | Evidence |
 |---|---|---|---|---|
 | V2.2.1 input is validated against its expected structure and limits | 1 | streams by the grammar of RFC 5545; rules, events, periods, durations and zones by their rules, in their constructors | validate what it adds around a calendar | `IcsReaderTest`, `RecurrenceRuleTest`, `EventTest` |
-| V5.2.1 files are accepted only at a size the application can process | 1 | `maxBytes`, `maxLineBytes`, `maxComponents`, `maxDepth` | limit the upload or the download before the bytes reach the reader | `IcsReaderTest`, `CalendarLimitsTest` |
+| V5.2.1 files are accepted only at a size the application can process | 1 | `maxBytes`, `maxLineBytes`, `maxComponents`, `maxDepth` | limit the upload or the download before the bytes reach the reader; choose `maxBytes` for the `memory_limit` of the process | `IcsReaderTest`, `CalendarLimitsTest` |
 | V15.1.3 resource-demanding functionality is documented with its defences | 2 | the expansion, the reading of VTIMEZONE, slots and conflicts, with their limits ([ADR-002](docs/adr/ADR-002-recurrence-on-the-wall-clock.md), [ADR-003](docs/adr/ADR-003-reading-and-writing-icalendar-streams.md)) | document the endpoints that call them | this file, README "Resource limits" |
 | V15.2.2 defences against loss of availability from such functionality | 2 | a budget of steps and of occurrences per call, shared by every rule it walks | lower the limits for untrusted calendars; time out the request | `ExpanderTest`, `WalkerTest`, `AvailabilityTest` |
 | V16.5.1 a generic message on errors the consumer sees | 2 | codes and messages for developers that name the rule, never a value of the stream or of the caller; the value is typed data on the exception (ADR-007) | show the user a message of your own; log the exception | `NamedConstructorsTest`, `ExceptionShapeTest` |

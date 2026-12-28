@@ -8,11 +8,6 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.2.0] - 2026-12-28
 
-### Fixed
-
-- Composer requires `ext-mbstring`: events, time zones and the .ics text call it, so an installation without
-  it failed at run time.
-
 ### Changed
 
 - **`kariricode/exception` ^3.0 is required.** 2.x is no longer accepted, because its support ends.
@@ -21,19 +16,23 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `kariricode/exception` may have to change: 3.0 replaces the last two by six classes, and every one is
   built by a named constructor. See its
   [upgrade guide](https://github.com/KaririCode-PHP/exception/blob/main/UPGRADE.md#upgrading-from-2x-to-30).
-- Adopt KaririCode DevKit 1.15.0 and its first-party cognitive
-  complexity rule (Specification 4.10.1, E-099), retaining the method ceiling
-  of 15, the assurance profiles and all remaining locked tools.
-- Verify both CI installers against their pinned signed tag, source commit,
-  PHAR digest and attestation.
 - The tests that check a refusal form the PHPUnit group `fail-closed`, and
   `composer security` runs it.
 - The package declares KaririCode Specification 4.11.0 (`extra.kariricode.spec`), and its quality
   record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md). CI runs the gates with
   KaririCode DevKit 1.15.0, pinned by version and SHA-256.
 
+### Fixed
+
+- Composer requires `ext-mbstring`: events, time zones and the .ics text call it, so an installation without
+  it failed at run time.
+
 ### Documentation
 
+- The README says how much memory and time the default limits allow, and which value of `maxBytes` fits PHP's
+  default `memory_limit`. It also names two limits of time zones that only a file defines: ten years after the
+  last use, and one definition for each TZID.
+- SECURITY.md names the remaining risks and the deadlines for security corrections.
 - The README opens with what the library is for, its use cases and its feature
   families (Specification 4.11.0 §17.2, E-101), and its
   quickstart is one self-contained iCalendar example.
