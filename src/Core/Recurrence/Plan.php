@@ -104,7 +104,7 @@ final readonly class Plan
             hours: $hours,
             minutes: $minutes,
             seconds: $seconds,
-            setPositions: $rule->bySetPos,
+            setPositions: array_values(array_unique($rule->bySetPos)),
             times: $frequency < self::HOURLY ? self::times(hours: $hours, minutes: $minutes, seconds: $seconds) : [],
             nthInMonth: $frequency === self::MONTHLY || ($frequency === self::YEARLY && $months !== []),
             empty: $empty,

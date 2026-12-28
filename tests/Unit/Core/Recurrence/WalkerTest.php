@@ -57,6 +57,8 @@ final class WalkerTest extends TestCase
         yield 'the 1st of every month, yearly' => ['FREQ=YEARLY;BYMONTHDAY=1', '20261201T090000', '20270401T000000', ['20261201T090000', '20270101T090000', '20270201T090000', '20270301T090000']];
         yield 'the last Sunday of the year' => ['FREQ=YEARLY;BYDAY=-1SU', '20261201T090000', '20290101T000000', ['20261227T090000', '20271226T090000', '20281231T090000']];
         yield 'the 53rd Monday of a year with 53' => ['FREQ=YEARLY;BYDAY=53MO,-53MO', '20240101T090000', '20300101T000000', ['20240101T090000', '20241230T090000', '20290101T090000', '20291231T090000']];
+        yield 'a sixth Sunday, which no month has, beside the first' => ['FREQ=YEARLY;BYMONTH=3;BYDAY=6SU,1SU,-6SU', '20260101T020000', '20280101T000000', ['20260301T020000', '20270307T020000']];
+        yield 'a sixth Monday alone' => ['FREQ=MONTHLY;BYDAY=6MO', '20261201T090000', '20270331T000000', []];
         yield 'a month BYMONTH leaves out' => ['FREQ=MONTHLY;BYMONTH=3;BYDAY=2SU', '20260101T020000', '20280101T000000', ['20260308T020000', '20270314T020000']];
         yield 'the week of the year before' => ['FREQ=YEARLY;BYWEEKNO=53;BYDAY=FR', '20200101T090000', '20220201T000000', ['20210101T090000']];
         yield 'week 1 in December' => ['FREQ=YEARLY;BYWEEKNO=1;BYDAY=MO', '20240101T090000', '20260201T000000', ['20240101T090000', '20241230T090000', '20251229T090000']];
@@ -144,9 +146,10 @@ final class WalkerTest extends TestCase
 
     /**
      * The cost model of the budget: each period pays for the days it looks
-     * at and the times it gives, and each move to the next period pays one
-     * step, or one step per interval for HOURLY, MINUTELY and SECONDLY,
-     * including the moves of a search that finds no time.
+     * at, the times it gives and the positions BYSETPOS picks from them, and
+     * each move to the next period pays one step, or one step per interval
+     * for HOURLY, MINUTELY and SECONDLY, including the moves of a search
+     * that finds no time.
      */
     #[Test]
     #[DataProvider('costs')]
@@ -181,6 +184,8 @@ final class WalkerTest extends TestCase
         yield 'HOURLY: a whole day of moves back to its hour' => ['FREQ=HOURLY;BYHOUR=5', '20261221T050000', '20261222T060000', 52];
         yield 'MINUTELY: a search that finds no hour still pays its 12 moves' => ['FREQ=MINUTELY;INTERVAL=120;BYHOUR=1', '20261221T000000', '20261231T000000', 13];
         yield 'SECONDLY: a search that finds no minute still pays its 720 moves' => ['FREQ=SECONDLY;INTERVAL=120;BYMINUTE=1', '20261221T000000', '20261231T000000', 721];
+        yield 'MONTHLY with BYSETPOS: 31 days, 8 times and 2 positions, 1 move' => ['FREQ=MONTHLY;BYDAY=MO;BYHOUR=9,17;BYSETPOS=1,-1', '20261201T000000', '20261231T235959', 42];
+        yield 'a position BYSETPOS repeats is paid once: 2 days, 4 times, 2 positions, 2 moves' => ['FREQ=DAILY;BYHOUR=9,17;BYSETPOS=2,2,2,2', '20260101T000000', '20260102T235959', 10];
         yield 'an hour the interval never reaches costs nothing' => ['FREQ=HOURLY;INTERVAL=2;BYHOUR=1,3', '20261221T000000', '20261231T000000', 0];
     }
 

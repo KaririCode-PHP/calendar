@@ -125,9 +125,10 @@ readonly (`SpecConformanceTest`).
    of no length when it falls inside it; a window of no length takes the
    instances it falls inside (`ExpanderTest`).
 10. An expansion MUST stop with `ExpansionLimitException` past `maxSteps`
-    steps or `maxOccurrences` occurrences; without COUNT the walk starts at
-    the period before the window ([ADR-002](../adr/ADR-002-recurrence-on-the-wall-clock.md),
-    `ExpanderTest`).
+    steps or `maxOccurrences` occurrences, and the steps of a period MUST be
+    counted before its times are held in memory; without COUNT the walk starts
+    at the period before the window ([ADR-002](../adr/ADR-002-recurrence-on-the-wall-clock.md),
+    `ExpanderTest`, `WalkerTest`).
 
 ## 6. Time zones
 
@@ -138,7 +139,8 @@ readonly (`SpecConformanceTest`).
 2. A VTIMEZONE becomes the transitions of its observances: DTSTART, the
    instances of RRULE and RDATE, each a local time on TZOFFSETFROM, put
    TZOFFSETTO in force; a rule without COUNT is walked from 1900 to the end
-   of 2199 (`IcsReaderTest`).
+   of 2199. The rules of one stream share `maxSteps`; each transition costs
+   twenty steps besides its walk, because the zone keeps it (`IcsReaderTest`).
 3. Floating times and dates are read on the zone the caller names when
    expanding, UTC by default (`ExpanderTest`, `MomentTest`)
    ([ADR-005](../adr/ADR-005-time-zones.md)).

@@ -344,6 +344,22 @@ final class ExpanderTest extends TestCase
 
     #[Test]
     #[Group('fail-closed')]
+    public function aRuleIsRefusedBeforeTheTimesOfOnePeriodFillTheMemory(): void
+    {
+        $event = new Event(uid: 'a', start: Moment::parse('20260101T000000Z'), rule: RecurrenceRule::parse(Ics::everySecondOfTheYear()));
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+
+        try {
+            (new Expander())->expand($event, Ics::window('2026-12-21', '2026-12-22'));
+            self::fail('refused');
+        } catch (ExpansionLimitException) {
+            self::assertLessThan(64 * 1_048_576, memory_get_peak_usage() - $before);
+        }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
     public function anExpansionReturnsNoMoreThanTheLimitOfOccurrences(): void
     {
         $daily = new Event(uid: 'a', start: Moment::parse('20260101T090000Z'), rule: RecurrenceRule::parse('FREQ=DAILY'));

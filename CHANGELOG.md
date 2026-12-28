@@ -8,6 +8,16 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.2.0] - 2026-12-28
 
+### Security
+
+- Reading and expanding a calendar from outside stay within `CalendarLimits`. A recurrence rule, also one of
+  a `VTIMEZONE`, could use far more memory or time than its steps counted, and end the process. A period now
+  pays its steps before its times are built; each position of `BYSETPOS` counts as one step, and each
+  transition of a `VTIMEZONE` rule as twenty more. Long folded lines and repeated parameters are read in
+  linear time.
+  The defaults keep their values, and a stream with 140 time zones of Outlook is still read. If you lowered
+  `maxSteps`, check it: one such zone took 1 800 steps and takes 13 800 now.
+
 ### Changed
 
 - **`kariricode/exception` ^3.0 is required.** 2.x is no longer accepted, because its support ends.

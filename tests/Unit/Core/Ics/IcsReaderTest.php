@@ -378,6 +378,38 @@ final class IcsReaderTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
+    #[DataProvider('zonesTooLargeToHold')]
+    public function aVtimezoneIsRefusedBeforeItsTransitionsFillTheMemory(string $rule): void
+    {
+        $stream = Ics::calendar('BEGIN:VTIMEZONE', 'TZID:Busy', 'BEGIN:STANDARD', 'DTSTART:20260101T000000', 'TZOFFSETFROM:+0000', 'TZOFFSETTO:+0100', 'RRULE:' . $rule, 'END:STANDARD', 'END:VTIMEZONE', Ics::event('DTSTART;TZID=Busy:20261221T090000'));
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+
+        try {
+            (new IcsReader())->read($stream);
+            self::fail('refused');
+        } catch (ExpansionLimitException) {
+            self::assertLessThan(64 * 1_048_576, memory_get_peak_usage() - $before);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function zonesTooLargeToHold(): iterable
+    {
+        yield 'every second of a year in one period' => [Ics::everySecondOfTheYear()];
+        yield 'a second a period, 600 000 of them' => ['FREQ=SECONDLY;COUNT=600000'];
+    }
+
+    #[Test]
+    public function aRepeatedParameterKeepsItsValuesInOrder(): void
+    {
+        self::assertSame(['MEMBER' => ['a', 'b', 'c;d'], 'CN' => ['e']], ContentLine::parse('ATTENDEE;MEMBER=a,b;CN=e;member="c;d":mailto:f@example.com', 1)->parameters);
+    }
+
+    #[Test]
     public function offsetsWithSecondsAndNegativeOnesAreRead(): void
     {
         $stream = Ics::calendar(
@@ -448,7 +480,10 @@ final class IcsReaderTest extends TestCase
         $event = static fn(string $uid): string => Ics::lines('BEGIN:VEVENT', 'UID:' . $uid, 'DTSTAMP:20261201T120000Z', 'DTSTART;TZID=Own/Zone:20261221T090000', 'DTEND;TZID=Own/Zone:20261221T100000', 'END:VEVENT');
         $stream = Ics::calendar(...[...$zone, $event('a'), $event('b'), $event('c')]);
 
-        self::assertCount(3, (new IcsReader(new CalendarLimits(maxSteps: 1380)))->read($stream)->events, 'two observances, 230 years of three steps each: the steps of one reading');
+        self::assertCount(3, (new IcsReader(new CalendarLimits(maxSteps: 10_540)))->read($stream)->events, 'two observances, 230 years of three steps each and 229 transitions of twenty: the steps of one reading');
+
+        $this->expectException(ExpansionLimitException::class);
+        (new IcsReader(new CalendarLimits(maxSteps: 10_539)))->read($stream);
     }
 
     #[Test]
@@ -456,7 +491,7 @@ final class IcsReaderTest extends TestCase
     {
         $stream = Ics::calendar('BEGIN:VTIMEZONE', 'TZID:Own/Count', 'BEGIN:DAYLIGHT', 'DTSTART:20070311T020000', 'TZOFFSETFROM:-0500', 'TZOFFSETTO:-0400', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU;COUNT=2', 'END:DAYLIGHT', 'BEGIN:STANDARD', 'DTSTART:20071104T020000', 'TZOFFSETFROM:-0400', 'TZOFFSETTO:-0500', 'RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU;COUNT=2', 'END:STANDARD', 'END:VTIMEZONE', Ics::event('DTSTART;TZID=Own/Count:20261221T090000'));
 
-        self::assertSame(-18000, (new IcsReader(new CalendarLimits(maxSteps: 16)))->read($stream)->events[0]->start->zone->offsetAt(1798200000), 'three years and two moves for each observance, not two centuries');
+        self::assertSame(-18000, (new IcsReader(new CalendarLimits(maxSteps: 56)))->read($stream)->events[0]->start->zone->offsetAt(1798200000), 'three years, two moves and one transition for each observance, not two centuries');
     }
 
     #[Test]

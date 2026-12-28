@@ -19,7 +19,8 @@ use Generator;
  * the rule produces it, and COUNT, UNTIL and the zone are the caller's.
  * A YEARLY walk with BYMONTH looks at the days of those months only. The
  * walk stops after the last time not later than $endWall, and charges
- * the budget for its steps: periods, days looked at, times produced.
+ * the budget for its steps before it takes them: periods, days looked at,
+ * times produced, positions of BYSETPOS.
  * near() starts the walk at the period before a wall time instead of at
  * DTSTART, on the same lattice; a caller counting instances (COUNT) must
  * start at DTSTART.
@@ -73,8 +74,7 @@ final readonly class Walker
         $current = $this->plan->empty ? null : $cursor;
 
         while ($current !== null && $this->begins($current) <= $endWall) {
-            [$walls, $filtered, $work] = $this->period($current);
-            $budget->spend($work);
+            [$walls, $filtered] = $this->period($current, $budget);
 
             foreach ($walls as $wall) {
                 if ($wall > $endWall) {
@@ -118,14 +118,18 @@ final readonly class Walker
     }
 
     /**
-     * The times of one period, whether a day was refused, and the work.
+     * The times of one period and whether a day was refused. The period
+     * pays before its list is built, for the days looked at, each time of
+     * each day that passes and each position of BYSETPOS: a rule can name
+     * every second of a year, too many times to hold.
      *
-     * @return array{list<int>, bool, int}
+     * @return array{list<int>, bool}
      */
-    private function period(Cursor $cursor): array
+    private function period(Cursor $cursor, Budget $budget): array
     {
-        $times = $this->times($cursor);
         [$matched, $looked] = $this->matched($cursor);
+        $times = $matched === [] ? [] : $this->times($cursor);
+        $budget->spend($looked + count($matched) * count($times) + count($this->plan->setPositions));
         $walls = [];
 
         foreach ($matched as $day) {
@@ -138,7 +142,7 @@ final readonly class Walker
             $walls = $this->positions($walls);
         }
 
-        return [$walls, count($matched) !== $looked, $looked + count($walls)];
+        return [$walls, count($matched) !== $looked];
     }
 
     /**

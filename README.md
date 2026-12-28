@@ -682,7 +682,8 @@ rename a type, a public method, a public property, a constant or an enum
 case, and does not change a signature in a way that breaks a caller
 (KaririCode Specification 4.11.0 §32.3). The promise also covers the codes of
 `CalendarCode` and the defaults of `CalendarLimits`, which a release may
-only make stricter in a major version. Message texts are not part of it;
+only make stricter in a major version. A security correction may count more
+steps for the same work; the changelog says so. Message texts are not part of it;
 the types of `Core\Recurrence`, the helpers of `Core\Ics` and
 `Core\SystemClock` are `@internal`.
 
