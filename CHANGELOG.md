@@ -18,6 +18,11 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Verify both CI installers against their pinned signed tag, source commit,
   PHAR digest and attestation.
 
+### Fixed
+
+- Composer requires `ext-mbstring`: events, time zones and the .ics text call it, so an installation without
+  it failed at run time.
+
 ## [2.1.1] - 2026-12-20
 
 ### Documentation
