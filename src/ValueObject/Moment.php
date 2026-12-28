@@ -14,7 +14,8 @@ use KaririCode\Calendar\Exception\InvalidPeriodException;
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * The three forms of an iCalendar time and the date: a wall-clock time in
+ * Says when an event starts or ends, as people write it, in one of the three
+ * forms of an iCalendar time or as a date: a wall-clock time in
  * a zone (UTC or a TZID), a floating wall-clock time, and a date without
  * time. The value keeps the wall clock, so a recurrence advances by the
  * clock people read and not by elapsed seconds; timestamp() and

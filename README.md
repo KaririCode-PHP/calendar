@@ -140,7 +140,7 @@ Calendar, Microsoft Graph or CalDAV: an adapter of yours implements
 | PHP | 8.4 or later, with ext-date and its time zone database |
 | ext-mbstring | any |
 | kariricode/contract | ^2.16 |
-| kariricode/exception | `^2.1.14 || ^3.0` |
+| kariricode/exception | `^2.1.14` or `^3.0` |
 | psr/clock | ^1.0 |
 
 ## Installation

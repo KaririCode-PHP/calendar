@@ -14,7 +14,8 @@ use KaririCode\Calendar\Exception\InvalidEventException;
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * An event of RFC 5545 §3.6.1. Its length comes from an end (DTEND), an
+ * A meeting, a booking, a class or a bill on a calendar, once or repeated by a
+ * rule: the event of RFC 5545 §3.6.1. Its length comes from an end (DTEND), an
  * exact length that every occurrence keeps, or from a duration, nominal
  * in days; with neither, an all-day event lasts one day and a timed one
  * no time. An event with a recurrence id overrides one occurrence of the

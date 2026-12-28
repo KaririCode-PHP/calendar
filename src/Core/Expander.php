@@ -19,7 +19,8 @@ use KaririCode\Calendar\ValueObject\TimeZone;
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * Expands events into occurrences. Each recurring event gives the
+ * Answers which events happen in a window of time, such as the week that a
+ * calendar shows: expands events into occurrences. Each recurring event gives the
  * instances of its recurrence set (DTSTART, RRULE, RDATE, less EXDATE)
  * that share time with the window; an override (an event with a
  * recurrence id) takes the place of the instance it names and keeps its
