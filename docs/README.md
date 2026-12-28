@@ -1,6 +1,6 @@
 # KaririCode\Calendar — Documentation
 
-Where each decision about `kariricode/calendar` 2.0.0 is written down, and how to verify it. The package follows KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 1, and builds on ext-date and kariricode/exception.
+Where each decision about `kariricode/calendar` 2.x is written down, and how to verify it. The package follows KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 1, and builds on ext-date and kariricode/exception.
 
 ## Architecture
 

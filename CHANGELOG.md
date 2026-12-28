@@ -18,6 +18,11 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Verify both CI installers against their pinned signed tag, source commit,
   PHAR digest and attestation.
 
+### Documentation
+
+- The README opens with what the library is for, its use cases and its feature
+  families (Specification 4.11.0 §17.2, E-101).
+
 ### Fixed
 
 - Composer requires `ext-mbstring`: events, time zones and the .ics text call it, so an installation without

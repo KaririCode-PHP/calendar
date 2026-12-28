@@ -11,7 +11,7 @@ composer sbom        # CycloneDX 1.5 SBOM
 kcode assure --profile=fast   # while working: style, analysis, complexity, loop audit
 ```
 
-[KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`) installs the tools and runs this repository's configs. Install the [admitted DevKit 1.14.0 release](https://github.com/KaririCode-PHP/devkit/releases/tag/v1.14.0) on PHP 8.4 after checking its signed tag, provenance, SHA-256 and attestation. Mutation testing needs pcov or Xdebug. `kcode assure --plan` prints the controls `devkit.php` selects for `kcode assure`.
+[KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`) installs the tools and runs this repository's configs. Install the release that [ci.yml](.github/workflows/ci.yml) pins by version and SHA-256, on PHP 8.4. Mutation testing needs pcov or Xdebug. `kcode assure --plan` prints the controls `devkit.php` selects for `kcode assure`.
 
 The suites need no service. `tests/Fixture/Ics` holds exports in the shape Google Calendar, Outlook and Apple Calendar write them; `tests/Fixture/Dateutil` holds 320 rules with the times python-dateutil gives, and `generate.py` beside it regenerates them (python-dateutil 2.9).
 
