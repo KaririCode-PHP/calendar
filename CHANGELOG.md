@@ -17,6 +17,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   of 15, the assurance profiles and all remaining locked tools.
 - Verify both CI installers against their pinned signed tag, source commit,
   PHAR digest and attestation.
+- The tests that check a refusal form the PHPUnit group `fail-closed`, and
+  `composer security` runs it.
 
 ### Documentation
 

@@ -10,6 +10,7 @@ use KaririCode\Calendar\ValueObject\Duration;
 use KaririCode\Calendar\ValueObject\Period;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -51,6 +52,7 @@ final class DurationAndPeriodTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('malformedDurations')]
     public function aDurationOutOfTheGrammarIsRefused(string $text): void
     {
@@ -75,6 +77,7 @@ final class DurationAndPeriodTest extends TestCase
         yield 'out of order' => ['PT15M1H'];
         yield 'a fraction' => ['PT1.5H'];
         yield 'a trailing new line' => ["P1D\n"];
+        yield 'a NUL byte' => ["P1D\0"];
     }
 
     #[Test]
@@ -130,6 +133,7 @@ final class DurationAndPeriodTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aPeriodThatEndsBeforeItStartsIsRefused(): void
     {
         $this->expectException(InvalidPeriodException::class);

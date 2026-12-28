@@ -23,6 +23,7 @@ use KaririCode\Calendar\ValueObject\Period;
 use KaririCode\Calendar\ValueObject\RecurrenceRule;
 use KaririCode\Calendar\ValueObject\TimeZone;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -300,6 +301,7 @@ final class ExpanderTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function overridesCountTowardsTheLimitOfOccurrences(): void
     {
         $calendar = new Calendar(events: [
@@ -327,6 +329,13 @@ final class ExpanderTest extends TestCase
         $limits = new CalendarLimits(maxSteps: 20_000);
 
         self::assertCount(96, (new Expander($limits))->expand($quarterHours, Ics::window('2026-12-21', '2026-12-22')));
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function anOldRuleWithACountIsRefusedPastTheLimitOfSteps(): void
+    {
+        $limits = new CalendarLimits(maxSteps: 20_000);
 
         $this->expectException(ExpansionLimitException::class);
         $this->expectExceptionMessage('[CAL_4921] The recurrence rule needed more than 20000 steps to reach the window; it is refused rather than followed.');
@@ -334,6 +343,7 @@ final class ExpanderTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function anExpansionReturnsNoMoreThanTheLimitOfOccurrences(): void
     {
         $daily = new Event(uid: 'a', start: Moment::parse('20260101T090000Z'), rule: RecurrenceRule::parse('FREQ=DAILY'));

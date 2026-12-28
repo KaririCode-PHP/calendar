@@ -1,4 +1,4 @@
-# SPEC-001 — kariricode/calendar 2.0.0
+# SPEC-001 — kariricode/calendar 2.x
 
 **Status:** Accepted
 **Date:** 2026-12-18

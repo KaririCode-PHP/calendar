@@ -39,9 +39,9 @@ reads and writes strings; fetching a feed and storing the events are yours.
 - [Architecture](#architecture)
 - [Ecosystem](#ecosystem)
 - [Errors](#errors)
-- [Upgrading from 1.x](#upgrading-from-1x)
 - [Conformance](#conformance)
 - [Compatibility](#compatibility)
+- [Upgrading from 1.x](#upgrading-from-1x)
 - [Development](#development)
 - [Documentation](#documentation)
 - [Security](#security)
@@ -638,6 +638,34 @@ try {
 }
 ```
 
+## Conformance
+
+This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 1 (`composer.json`, `extra.kariricode`). Its quality record is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md).
+
+| Standard | Declared in `composer.json` |
+|---|---|
+| KaririCode Specification | 4.8.1 |
+| ARFA | 1.3, level 1 |
+| OWASP ASVS | 5.0, level 1 |
+| Error codes | CAL 4900–4999 |
+
+The documents it follows: RFC 5545 and RFC 6868, the IANA time zone
+database as shipped in ext-date, and ISO 8601 for week numbers
+([SPEC-001 §1](docs/spec/SPEC-001-calendar.md#1-scope)). The ASVS 5.0
+requirements the package touches, with the tests behind them:
+[SECURITY.md](SECURITY.md#asvs-50-requirement-map).
+
+## Compatibility
+
+The types marked `@api` are covered: within 2.x, a release does not remove or
+rename a type, a public method, a public property, a constant or an enum
+case, and does not change a signature in a way that breaks a caller
+(KaririCode Specification 4.8 §32.3). The promise also covers the codes of
+`CalendarCode` and the defaults of `CalendarLimits`, which a release may
+only make stricter in a major version. Message texts are not part of it;
+the types of `Core\Recurrence`, the helpers of `Core\Ics` and
+`Core\SystemClock` are `@internal`.
+
 ## Upgrading from 1.x
 
 2.0.0 keeps the codes, the families and the meaning of every failure, and
@@ -671,34 +699,6 @@ stream or the caller gave ([ADR-007](docs/adr/ADR-007-one-class-per-failure.md))
 | `ExpansionLimitException::occurrences()`, `iterations()` | unchanged; the budget is `$limit` |
 | `CalendarConfigurationException::invalidSetting($setting, $rule)` | `CalendarConfigurationException::outOfRange($setting, $maximum)` |
 
-## Conformance
-
-This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 1 (`composer.json`, `extra.kariricode`). Its quality record is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md).
-
-| Standard | Declared in `composer.json` |
-|---|---|
-| KaririCode Specification | 4.8.1 |
-| ARFA | 1.3, level 1 |
-| OWASP ASVS | 5.0, level 1 |
-| Error codes | CAL 4900–4999 |
-
-The documents it follows: RFC 5545 and RFC 6868, the IANA time zone
-database as shipped in ext-date, and ISO 8601 for week numbers
-([SPEC-001 §1](docs/spec/SPEC-001-calendar.md#1-scope)). The ASVS 5.0
-requirements the package touches, with the tests behind them:
-[SECURITY.md](SECURITY.md#asvs-50-requirement-map).
-
-## Compatibility
-
-The types marked `@api` are covered: within 2.x, a release does not remove or
-rename a type, a public method, a public property, a constant or an enum
-case, and does not change a signature in a way that breaks a caller
-(KaririCode Specification 4.8 §32.3). The promise also covers the codes of
-`CalendarCode` and the defaults of `CalendarLimits`, which a release may
-only make stricter in a major version. Message texts are not part of it;
-the types of `Core\Recurrence`, the helpers of `Core\Ics` and
-`Core\SystemClock` are `@internal`.
-
 ## Development
 
 The tools come from [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit)
@@ -711,7 +711,7 @@ version and SHA-256, then:
 composer install    # the runtime, from composer.lock
 kcode init          # the toolchain pinned in devkit.php, into .kcode/
 composer check      # every gate CI runs, in order
-composer security   # validate, audit of both locks, secret scan
+composer security   # validate, audit of both locks, secret scan, the fail-closed tests
 composer sbom       # CycloneDX 1.5 to sbom.cdx.json
 ```
 
@@ -725,7 +725,7 @@ composer sbom       # CycloneDX 1.5 to sbom.cdx.json
 | `test`, `test-unit`, `test-conformance` | `kcode test` | every suite, or one |
 | `mutation` | `kcode run infection` | MSI and covered MSI of at least 80%, over the unit suite |
 | `check` | the scripts above, in CI order | every gate |
-| `security` | `composer audit` of both locks, `kcode secret:scan` | advisories and secrets |
+| `security` | `composer audit` of both locks, `kcode secret:scan`, `kcode test --group=fail-closed` | advisories, secrets and the refusals of hostile input |
 | `sbom` | `kcode sbom` | a CycloneDX 1.5 SBOM |
 | `assure` | `kcode assure` | the gates of `check` and the dependency audit, as one decision |
 

@@ -8,6 +8,7 @@ use KaririCode\Calendar\Configuration\CalendarLimits;
 use KaririCode\Calendar\Exception\CalendarConfigurationException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -33,6 +34,7 @@ final class CalendarLimitsTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('outOfRange')]
     public function aLimitOutOfItsRangeIsRefused(string $setting, int $value, string $range): void
     {

@@ -42,6 +42,7 @@ use KaririCode\Calendar\ValueObject\Occurrence;
 use KaririCode\Calendar\ValueObject\TimeZone;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -234,6 +235,7 @@ final class IcsReaderTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aTzidOutsideTheDatabaseWithoutVtimezoneIsRefused(): void
     {
         $this->expectException(UnknownTimeZoneException::class);
@@ -252,6 +254,7 @@ final class IcsReaderTest extends TestCase
      * @param class-string<CalendarException> $error
      */
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('rejected')]
     public function aStreamOutOfTheRulesIsRejected(string $stream, string $error, string $message): void
     {
@@ -272,6 +275,9 @@ final class IcsReaderTest extends TestCase
         yield 'too large' => [str_repeat('x', 4097), StreamTooLargeException::class, '[CAL_4901] The iCalendar stream is larger than 4096 bytes.'];
         yield 'not UTF-8' => [Ics::calendar(Ics::event('DTSTART:20261221T090000Z', "SUMMARY:\xC3\x28")), InvalidEncodingException::class, '[CAL_4902] The iCalendar stream must be UTF-8 (RFC 5545 §3.1.4).'];
         yield 'a NUL byte' => [Ics::calendar(Ics::event('DTSTART:20261221T090000Z', "SUMMARY:a\0b")), InvalidEncodingException::class, '[CAL_4902] The iCalendar stream must not hold a NUL byte (RFC 5545 §3.1).'];
+        yield 'a NUL byte in a date' => [$event("DTSTART:20261221\0"), InvalidEncodingException::class, '[CAL_4902] The iCalendar stream must not hold a NUL byte (RFC 5545 §3.1).'];
+        yield 'a NUL byte in a TZID' => [$event("DTSTART;TZID=Europe/Lisbon\0:20261221T090000"), InvalidEncodingException::class, '[CAL_4902] The iCalendar stream must not hold a NUL byte (RFC 5545 §3.1).'];
+        yield 'a NUL byte in a rule' => [$event('DTSTART:20261221T090000Z', "RRULE:FREQ=DAILY;UNTIL=20261231\0"), InvalidEncodingException::class, '[CAL_4902] The iCalendar stream must not hold a NUL byte (RFC 5545 §3.1).'];
         yield 'blank lines only' => ["\r\n\r\n", NotACalendarException::class, '[CAL_4913] The stream is not one VCALENDAR object: it holds no content line.'];
         yield 'a folded first line' => [" BEGIN:VCALENDAR\r\n", MalformedLineException::class, '[CAL_4903] Content line 1 is malformed: the stream starts with a folded line.'];
         yield 'a line too long' => [Ics::calendar(Ics::event('DTSTART:20261221T090000Z', 'SUMMARY:' . str_repeat('a', 300))), LineTooLongException::class, '[CAL_4904] Content line 8 is longer than 200 bytes once unfolded.'];
@@ -322,6 +328,7 @@ final class IcsReaderTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function whatARefusedStreamGaveIsDataNotText(): void
     {
         $reader = new IcsReader();
@@ -350,6 +357,7 @@ final class IcsReaderTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aVtimezoneMayNotSpendMoreStepsThanTheLimit(): void
     {
         $stream = Ics::calendar(

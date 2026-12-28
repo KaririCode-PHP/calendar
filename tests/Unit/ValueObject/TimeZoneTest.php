@@ -9,6 +9,7 @@ use DateTimeZone;
 use KaririCode\Calendar\Exception\UnknownTimeZoneException;
 use KaririCode\Calendar\ValueObject\TimeZone;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -36,6 +37,7 @@ final class TimeZoneTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function anUnknownNameIsRefused(): void
     {
         try {
@@ -45,6 +47,16 @@ final class TimeZoneTest extends TestCase
             self::assertSame('[CAL_4941] The time zone is neither in the IANA database nor defined by the stream.', $error->getMessage());
             self::assertSame('Eastern Standard Time', $error->timeZone, 'the id is data, not text of the message');
         }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aNameWithANulByteIsRefused(): void
+    {
+        $this->expectException(UnknownTimeZoneException::class);
+        $this->expectExceptionMessage('[CAL_4941] The time zone is neither in the IANA database nor defined by the stream.');
+
+        TimeZone::named("Europe/Lisbon\0");
     }
 
     #[Test]
@@ -103,6 +115,7 @@ final class TimeZoneTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aFixedOffsetBeyondADayIsRefused(): void
     {
         self::assertSame('UTC-23:59:59', TimeZone::fixed(-86399)->id);
@@ -134,6 +147,7 @@ final class TimeZoneTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aDefinedZoneRefusesTransitionsOutOfOrderOrOutOfRange(): void
     {
         $refusals = [

@@ -18,6 +18,7 @@ use KaririCode\Calendar\ValueObject\RecurrenceRule;
 use KaririCode\Calendar\ValueObject\TimeZone;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -184,6 +185,7 @@ final class WalkerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function theBudgetCountsTheStepsOfTheWalk(): void
     {
         $walker = new Walker(Plan::compile(RecurrenceRule::parse('FREQ=DAILY;BYMONTH=2;BYMONTHDAY=30'), Moment::parse('20260101T000000')->wall));

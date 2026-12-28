@@ -18,6 +18,7 @@ use KaririCode\Calendar\ValueObject\Moment;
 use KaririCode\Calendar\ValueObject\Occurrence;
 use KaririCode\Calendar\ValueObject\Period;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -84,6 +85,7 @@ final class AvailabilityTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aSlotLastsAtLeastASecondAndTheirNumberIsBounded(): void
     {
         try {
@@ -119,9 +121,16 @@ final class AvailabilityTest extends TestCase
             array_map(static fn(Conflict $conflict): string => $conflict->first->event->summary . ' × ' . $conflict->second->event->summary . ' ' . self::spans([$conflict->overlap])[0], $conflicts),
         );
         self::assertSame([], (new Availability())->conflicts([$review, $after]));
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function conflictsPastTheLimitAreRefused(): void
+    {
+        $occurrences = [self::at('09:40', '11:00', 'lunch'), self::at('09:30', '09:45', 'standup'), self::at('09:00', '10:00', 'review')];
 
         $this->expectException(ExpansionLimitException::class);
-        (new Availability(new CalendarLimits(maxOccurrences: 2)))->conflicts([$lunch, $standup, $review]);
+        (new Availability(new CalendarLimits(maxOccurrences: 2)))->conflicts($occurrences);
     }
 
     #[Test]
