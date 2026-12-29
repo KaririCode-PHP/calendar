@@ -146,8 +146,8 @@ final class WalkerTest extends TestCase
 
     /**
      * The cost model of the budget: each period pays for the days it looks
-     * at, the times it gives and the positions BYSETPOS picks from them, and
-     * each move to the next period pays one step, or one step per interval
+     * at and the times it gives, or the positions of BYSETPOS in their place,
+     * and each move to the next period pays one step, or one step per interval
      * for HOURLY, MINUTELY and SECONDLY, including the moves of a search
      * that finds no time.
      */
@@ -184,8 +184,8 @@ final class WalkerTest extends TestCase
         yield 'HOURLY: a whole day of moves back to its hour' => ['FREQ=HOURLY;BYHOUR=5', '20261221T050000', '20261222T060000', 52];
         yield 'MINUTELY: a search that finds no hour still pays its 12 moves' => ['FREQ=MINUTELY;INTERVAL=120;BYHOUR=1', '20261221T000000', '20261231T000000', 13];
         yield 'SECONDLY: a search that finds no minute still pays its 720 moves' => ['FREQ=SECONDLY;INTERVAL=120;BYMINUTE=1', '20261221T000000', '20261231T000000', 721];
-        yield 'MONTHLY with BYSETPOS: 31 days, 8 times and 2 positions, 1 move' => ['FREQ=MONTHLY;BYDAY=MO;BYHOUR=9,17;BYSETPOS=1,-1', '20261201T000000', '20261231T235959', 42];
-        yield 'a position BYSETPOS repeats is paid once: 2 days, 4 times, 2 positions, 2 moves' => ['FREQ=DAILY;BYHOUR=9,17;BYSETPOS=2,2,2,2', '20260101T000000', '20260102T235959', 10];
+        yield 'MONTHLY with BYSETPOS: 31 days and 2 positions, 1 move' => ['FREQ=MONTHLY;BYDAY=MO;BYHOUR=9,17;BYSETPOS=1,-1', '20261201T000000', '20261231T235959', 34];
+        yield 'a position BYSETPOS repeats is paid once: 2 days, 2 positions, 2 moves' => ['FREQ=DAILY;BYHOUR=9,17;BYSETPOS=2,2,2,2', '20260101T000000', '20260102T235959', 6];
         yield 'an hour the interval never reaches costs nothing' => ['FREQ=HOURLY;INTERVAL=2;BYHOUR=1,3', '20261221T000000', '20261231T000000', 0];
     }
 

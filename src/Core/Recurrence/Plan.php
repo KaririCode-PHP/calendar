@@ -63,7 +63,6 @@ final readonly class Plan
      * @param list<int> $minutes
      * @param list<int> $seconds
      * @param list<int> $setPositions
-     * @param list<int> $times seconds of the day, ascending, below HOURLY
      */
     private function __construct(
         public int $frequency,
@@ -79,7 +78,6 @@ final readonly class Plan
         public array $minutes,
         public array $seconds,
         public array $setPositions,
-        public array $times,
         public bool $nthInMonth,
         public bool $empty,
     ) {}
@@ -105,7 +103,6 @@ final readonly class Plan
             minutes: $minutes,
             seconds: $seconds,
             setPositions: array_values(array_unique($rule->bySetPos)),
-            times: $frequency < self::HOURLY ? self::times(hours: $hours, minutes: $minutes, seconds: $seconds) : [],
             nthInMonth: $frequency === self::MONTHLY || ($frequency === self::YEARLY && $months !== []),
             empty: $empty,
         );
@@ -207,8 +204,8 @@ final readonly class Plan
     }
 
     /**
-     * The product of hours, minutes and seconds, each ascending, is
-     * ascending.
+     * The seconds of the day that hours, minutes and seconds name: the
+     * product of the three, each ascending, is ascending.
      *
      * @param list<int> $hours
      * @param list<int> $minutes
@@ -216,7 +213,7 @@ final readonly class Plan
      *
      * @return list<int>
      */
-    private static function times(array $hours, array $minutes, array $seconds): array
+    public static function times(array $hours, array $minutes, array $seconds): array
     {
         $times = [];
 
