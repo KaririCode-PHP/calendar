@@ -23,7 +23,16 @@ namespace KaririCode\Calendar\Enum;
  *
  * Example:
  *
- *     EventStatus::from('CANCELLED');
+ * ```php
+ * use KaririCode\Calendar\Enum\EventStatus;
+ * use KaririCode\Calendar\ValueObject\Event;
+ * use KaririCode\Calendar\ValueObject\Moment;
+ *
+ * $start = Moment::parse('20261221T130000Z');
+ * $event = new Event('a@example.com', $start, status: EventStatus::Cancelled);
+ *
+ * assert(EventStatus::from('CANCELLED') === $event->status && !$event->isBusy());
+ * ```
  *
  * References: ADR-004; RFC 5545 §3.8.1.11.
  *

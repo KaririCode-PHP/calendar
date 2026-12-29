@@ -19,7 +19,8 @@ use KaririCode\Calendar\ValueObject\TimeZone;
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * Expands events into occurrences. Each recurring event gives the
+ * Answers which events happen in a window of time, such as the week that a
+ * calendar shows: expands events into occurrences. Each recurring event gives the
  * instances of its recurrence set (DTSTART, RRULE, RDATE, less EXDATE)
  * that share time with the window; an override (an event with a
  * recurrence id) takes the place of the instance it names and keeps its
@@ -38,8 +39,27 @@ use KaririCode\Calendar\ValueObject\TimeZone;
  *
  * Example:
  *
- *     $week = new Period(new DateTimeImmutable('2026-12-21T00:00:00-03:00'), new DateTimeImmutable('2026-12-28T00:00:00-03:00'));
- *     $occurrences = (new Expander())->occurrences($calendar, $week, TimeZone::named('America/Sao_Paulo'));
+ * ```php
+ * use KaririCode\Calendar\Core\Expander;
+ * use KaririCode\Calendar\ValueObject\Calendar;
+ * use KaririCode\Calendar\ValueObject\Duration;
+ * use KaririCode\Calendar\ValueObject\Event;
+ * use KaririCode\Calendar\ValueObject\Moment;
+ * use KaririCode\Calendar\ValueObject\Period;
+ * use KaririCode\Calendar\ValueObject\RecurrenceRule;
+ * use KaririCode\Calendar\ValueObject\TimeZone;
+ *
+ * $start = Moment::parse('20261221T090000', TimeZone::named('America/Sao_Paulo'));
+ * $standup = new Event('standup@example.com', $start, duration: Duration::parse('PT15M'),
+ *     summary: 'Stand-up', rule: RecurrenceRule::parse('FREQ=WEEKLY;BYDAY=MO,WE,FR'));
+ * $week = new Period(
+ *     new DateTimeImmutable('2026-12-21T00:00:00-03:00'),
+ *     new DateTimeImmutable('2026-12-28T00:00:00-03:00'),
+ * );
+ * $occurrences = new Expander()->occurrences(new Calendar([$standup]), $week);
+ *
+ * assert(count($occurrences) === 3 && $occurrences[1]->start->format('D H:i') === 'Wed 09:00');
+ * ```
  *
  * References: ADR-002; ADR-005; RFC 5545 §3.8.4.4, §3.8.5.3.
  *

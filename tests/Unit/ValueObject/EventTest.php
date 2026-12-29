@@ -20,6 +20,7 @@ use KaririCode\Calendar\ValueObject\Period;
 use KaririCode\Calendar\ValueObject\RecurrenceRule;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -70,6 +71,7 @@ final class EventTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('invalidEvents')]
     public function anEventOutOfTheRulesIsRefused(callable $build, string $reason): void
     {
@@ -90,6 +92,7 @@ final class EventTest extends TestCase
         yield 'an empty UID' => [static fn(): Event => new Event(uid: '', start: $start), 'the UID is UTF-8 text of 1 to 1024 characters without control characters'];
         yield 'a UID too long' => [static fn(): Event => new Event(uid: str_repeat('é', 1025), start: $start), 'the UID is UTF-8 text of 1 to 1024 characters without control characters'];
         yield 'a UID with a new line' => [static fn(): Event => new Event(uid: "a\nb", start: $start), 'the UID is UTF-8 text of 1 to 1024 characters without control characters'];
+        yield 'a UID with a NUL byte' => [static fn(): Event => new Event(uid: "a\0b", start: $start), 'the UID is UTF-8 text of 1 to 1024 characters without control characters'];
         yield 'a UID with DEL' => [static fn(): Event => new Event(uid: "a\x7F", start: $start), 'the UID is UTF-8 text of 1 to 1024 characters without control characters'];
         yield 'a UID that is not UTF-8' => [static fn(): Event => new Event(uid: "a\xFF", start: $start), 'the UID is UTF-8 text of 1 to 1024 characters without control characters'];
         yield 'a SUMMARY that is not UTF-8' => [static fn(): Event => new Event(uid: 'a', start: $start, summary: "caf\xC3"), 'SUMMARY, DESCRIPTION and LOCATION are UTF-8 text'];

@@ -6,23 +6,25 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%201-blue)](SECURITY.md)
-[![Spec](https://img.shields.io/badge/Spec-4.8.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.8.1)
+[![Spec](https://img.shields.io/badge/Spec-4.11.0-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.11.0)
 
-iCalendar (RFC 5545) for PHP 8.4: events and recurrence rules expanded across time zones, `.ics` reading and writing, free/busy, open slots and scheduling conflicts.
+iCalendar (RFC 5545): recurring events across time zones, `.ics` reading and writing, free/busy, slots and conflicts.
 
-An application that shows a team's week, books a meeting room or imports
-an invitation meets the same problems: a rule such as "the last Friday of
-each month, except in December", a meeting at 09:00 that must stay at 09:00
-when the clocks change, an Outlook invitation whose time zone is called
-"Eastern Standard Time", a feed that someone built to keep a parser busy
-forever. This package answers them once, by the RFC: rules checked and
-walked on the wall clock of their zone, every example of RFC 5545 and 320
-random rules verified against python-dateutil, streams read strictly within
-limits, and every refusal an exception with its own code.
+A calendar looks simple until it meets "the last Friday of each month, except in
+December", a 09:00 meeting that must stay at 09:00 when the clocks change, or an
+Outlook invitation whose time zone is called "Eastern Standard Time". This
+library calculates those dates by the rules of RFC 5545. Use it to show the week
+of a team, import `.ics` files and feeds, publish a calendar that people
+subscribe to, offer the free times of a professional, or find two bookings of
+one room that overlap.
+
+It works in any PHP 8.4 project, without a framework or a running service. It
+reads and writes strings; fetching a feed and storing the events are yours.
 
 ## Contents
 
 - [Overview](#overview)
+- [Features](#features)
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Usage](#usage)
@@ -33,13 +35,13 @@ limits, and every refusal an exception with its own code.
 - [Resource limits](#resource-limits)
 - [Sources and stores](#sources-and-stores)
 - [Service provider](#service-provider)
-- [Known limits](#known-limits)
+- [Limits](#limits)
 - [Architecture](#architecture)
 - [Ecosystem](#ecosystem)
 - [Errors](#errors)
-- [Upgrading from 1.x](#upgrading-from-1x)
 - [Conformance](#conformance)
 - [Compatibility](#compatibility)
+- [Upgrading from 1.x](#upgrading-from-1x)
 - [Development](#development)
 - [Documentation](#documentation)
 - [Security](#security)
@@ -49,38 +51,96 @@ limits, and every refusal an exception with its own code.
 
 ## Overview
 
-- **Recurrence by the RFC.** `RecurrenceRule` refuses what RFC 5545
-  §3.3.10 forbids; the walk follows its table of BYxxx parts, with DTSTART
-  as the first instance counted by COUNT, RDATE added, EXDATE taken out and
-  overrides (RECURRENCE-ID) in place of the instances they move
-  ([ADR-002](docs/adr/ADR-002-recurrence-on-the-wall-clock.md)).
-- **On the wall clock.** A rule runs on the clock of its zone: an instance
-  inside the hour clocks skip is ignored and not counted, an instance in
-  the hour they repeat is the first of the two, and a duration of a day ends
-  at the same time the next day.
-- **Time zones from the IANA database.** IANA names are read on ext-date's
-  database; any other TZID — Outlook's Windows names — on the VTIMEZONE that
-  defines it; floating times and dates on the zone you name
-  ([ADR-005](docs/adr/ADR-005-time-zones.md)).
-- **Streams read strictly.** One VCALENDAR, VERSION:2.0, within limits of
-  size, line length, components and depth; a value that does not parse is
-  refused with the property it came from, never guessed
-  ([ADR-003](docs/adr/ADR-003-reading-and-writing-icalendar-streams.md)).
-- **Streams written for every reader.** VTIMEZONE for every TZID, UNTIL in
-  UTC, CRLF and 75-octet folding; what the writer emits, the reader reads
-  back to the same occurrences.
-- **Free/busy.** Busy and free time in a window, open slots on a grid, and
-  conflicts between bookings ([ADR-004](docs/adr/ADR-004-free-busy-slots-and-conflicts.md)).
-- **Bounded work.** Every expansion has a budget of steps and of
-  occurrences, so a hostile rule costs at most the budget.
+An event is a value with a start, a length and, when it repeats, a rule. It
+comes from an `.ics` text, from your own code or from your database. You ask for
+a window of time, such as a week, and get the occurrences inside it, already
+moved, excluded and placed in their time zone. Free time, slots and conflicts
+are calculated from those occurrences.
+
+| You want to | Use | See |
+|---|---|---|
+| show the events of a week or a month | `Expander` | [Usage](#usage) |
+| import an export of Google Calendar, Outlook or Apple Calendar | `IcsReader` | [Usage](#usage), [Time zones](#time-zones) |
+| let people subscribe to a schedule or download an event | `IcsWriter` | [Writing .ics](#writing-ics) |
+| repeat a bill, a class or a maintenance task | `RecurrenceRule` in an `Event` | [Events in code](#events-in-code) |
+| offer the open times of a professional or a room | `Availability::slots()` | [Free/busy, slots and conflicts](#freebusy-slots-and-conflicts) |
+| find bookings that overlap | `Availability::conflicts()` | [Free/busy, slots and conflicts](#freebusy-slots-and-conflicts) |
+| accept an `.ics` upload from a stranger | `CalendarLimits` | [Resource limits](#resource-limits) |
+
+**Boundaries.** The application downloads the feeds, stores the events, draws
+the calendar and keeps two people from saving the same slot at the same time.
+The library does not send or answer invitations and has no client for Google
+Calendar, Microsoft Graph or CalDAV: an adapter of yours implements
+`EventSource` and `EventStore`. To send an `.ics` file by e-mail, use
+[`kariricode/email`](https://github.com/KaririCode-PHP/email).
+
+## Features
+
+**Recurrence**
+
+- **Rules.** Every frequency of RFC 5545, from yearly to secondly, with all the
+  `BYxxx` parts, `COUNT`, `UNTIL` and `WKST`; a rule that the RFC forbids is
+  refused. Rules are parsed from text and written back.
+  [Events in code](#events-in-code)
+- **Exceptions to a rule.** Extra dates, excluded dates, and single instances
+  moved or changed. [Events in code](#events-in-code), [Usage](#usage)
+- **Checked results.** The tests hold the examples of RFC 5545 and 320 rules
+  compared with python-dateutil 2.9.
+  [ADR-002](docs/adr/ADR-002-recurrence-on-the-wall-clock.md)
+
+**Time**
+
+| Kind of time | Read on |
+|---|---|
+| with an IANA zone, such as `America/Sao_Paulo` | the time zone database of PHP |
+| with another zone name, such as the Windows names of Outlook | the `VTIMEZONE` that the file carries |
+| floating, or an all-day date | the zone you pass, UTC when you pass none |
+
+- **Daylight saving.** A rule keeps its local time when the offset changes. An
+  instance in the hour that the clocks skip is left out; in the hour that they
+  repeat, the first one counts. [Time zones](#time-zones)
+- **Periods and durations.** Values that compare, overlap and intersect, and
+  days that last 23 or 25 hours when the clocks change.
+  [Free/busy](#freebusy-slots-and-conflicts)
+
+**iCalendar files**
+
+- **Reading.** Strict: a line or a value that does not follow the RFC is refused
+  with an error that names the rule and, for a line, its number, and nothing is
+  guessed. Limits on size, line length, components and depth protect the
+  process. [Resource limits](#resource-limits)
+- **Writing.** Time zone definitions, escaping, line folding and CRLF are added
+  for you. The reader reads the result back. [Writing .ics](#writing-ics)
+
+**Scheduling**
+
+- **Busy and free time.** Overlapping events are merged. Cancelled events and
+  those marked as transparent take no time.
+  [Free/busy](#freebusy-slots-and-conflicts)
+- **Open slots.** Periods of a given length, on a grid you choose, inside a
+  window. [Free/busy](#freebusy-slots-and-conflicts)
+- **Conflicts.** Each pair of overlapping bookings, with the time they share.
+  [Free/busy](#freebusy-slots-and-conflicts)
+
+**Integration**
+
+- **Storage and providers.** Two small contracts for a database or a remote
+  calendar; the package has no implementation of them.
+  [Sources and stores](#sources-and-stores)
+- **Containers.** One service provider for the containers of
+  `kariricode/contract`; `kariricode/framework` finds it by itself.
+  [Service provider](#service-provider)
+- **Repeatable tests.** The writer takes a PSR-20 clock.
+  [Writing .ics](#writing-ics)
 
 ## Requirements
 
 | Requirement | Version |
 |---|---|
 | PHP | 8.4 or later, with ext-date and its time zone database |
+| ext-mbstring | any |
 | kariricode/contract | ^2.16 |
-| kariricode/exception | ^2.1.14 |
+| kariricode/exception | `^3.0` |
 | psr/clock | ^1.0 |
 
 ## Installation
@@ -91,9 +151,47 @@ composer require kariricode/calendar
 
 ## Usage
 
+Read an iCalendar document in a standalone PHP application. Save this
+example as `quickstart.php` in the Composer project and run it from that
+directory with `php quickstart.php`; it prints `Team meeting`:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+require 'vendor/autoload.php';
+
+use KaririCode\Calendar\Core\Ics\IcsReader;
+
+$ics = implode("\r\n", [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Example//Calendar//EN',
+    'BEGIN:VEVENT',
+    'UID:team-meeting@example.com',
+    'DTSTAMP:20261228T080000Z',
+    'DTSTART:20261228T090000Z',
+    'DTEND:20261228T093000Z',
+    'SUMMARY:Team meeting',
+    'END:VEVENT',
+    'END:VCALENDAR',
+    '',
+]);
+
+$calendar = (new IcsReader())->read($ics);
+echo $calendar->events[0]->summary, "\n";
+
+assert($calendar->events[0]->summary === 'Team meeting');
+```
+
+For an actual export, pass the file's contents to the same reader.
+
 Read a stream — a feed, an e-mail attachment, an upload — and expand it
 over a window. Occurrences come out by start, with overrides in place of
-the instances they move and excluded dates left out.
+the instances they move and excluded dates left out. In the examples below,
+`demo_ics()` returns a file of [tests/Fixture/Ics](tests/Fixture/Ics); in your
+code, pass the text of your own file.
 
 ```php
 use KaririCode\Calendar\Core\Expander;
@@ -326,8 +424,7 @@ foreach ((new Availability())->conflicts([$booking('Design review', '09:00', '10
 ## Resource limits
 
 `CalendarLimits` bounds what one stream and one expansion may cost. The
-defaults hold a busy calendar of several years and refuse input built to
-exhaust the process.
+defaults hold a busy calendar of several years.
 
 | Limit | Default | Bounds |
 |---|---|---|
@@ -336,7 +433,24 @@ exhaust the process.
 | `maxComponents` | 20 000 | the components of a stream |
 | `maxDepth` | 8 | the nesting of components |
 | `maxOccurrences` | 10 000 | the occurrences of one expansion; the slots and conflicts of one call |
-| `maxSteps` | 2 000 000 | the steps the rules of one expansion may walk |
+| `maxSteps` | 2 000 000 | the steps the rules of one expansion may walk, and those of the time zones of one stream |
+
+The limits count bytes, components and steps, not memory or seconds. Choose
+them for the process that reads:
+
+- **Memory.** An ordinary export takes about 20 times its size while it is
+  read, and a stream can need up to 170 times its size. Within the default
+  `maxSteps`, the rules can add up to 50 MB. With PHP's default `memory_limit` of
+  128M, read files of strangers with a `maxBytes` of 256 KiB, which leaves room
+  for your application. When the memory runs out, PHP ends the process: there is
+  no exception to catch.
+- **Time.** On PHP 8.4 without JIT, a call that spends all the default steps runs
+  for 4 to 30 seconds, depending on the rule and its time zone, and a stream of
+  4 MiB can add about 7 seconds. Lower `maxSteps` and `maxBytes` where a request
+  must answer sooner.
+- **Writing.** `IcsWriter` has no limits. It describes each time zone for every
+  year between its first and its last use, so check the years of an imported
+  calendar before you write it again.
 
 ```php
 use KaririCode\Calendar\Configuration\CalendarLimits;
@@ -425,19 +539,37 @@ packages. An application that needs another configuration passes its own
 instance to `PackageManifest::providers()`, which takes the place of the
 declared one.
 
-## Known limits
+## Limits
 
 - No iTIP or iMIP: METHOD, ATTENDEE and ORGANIZER are left aside, and
   VTODO, VJOURNAL, VFREEBUSY and VALARM are not modelled.
 - RDATE of type PERIOD, EXRULE and RECURRENCE-ID with RANGE are refused.
 - The Gregorian calendar only: no RSCALE or SKIP (RFC 7529), no leap
   seconds.
+- Reading is all or nothing: one event with an invalid value, an unknown time
+  zone or a repeated UID refuses the whole file, and no partial calendar comes
+  back ([ADR-003](docs/adr/ADR-003-reading-and-writing-icalendar-streams.md)).
+- A Windows zone name is understood only when the file defines it in a
+  `VTIMEZONE` ([ADR-005](docs/adr/ADR-005-time-zones.md)).
+- `Expander` returns cancelled events too; filter them by `status` before you
+  show them. Only `Availability` leaves them out
+  ([ADR-004](docs/adr/ADR-004-free-busy-slots-and-conflicts.md)).
+- A free slot is the answer for the events you passed. It reserves nothing, so
+  check again inside the transaction that saves the booking
+  ([ADR-004](docs/adr/ADR-004-free-busy-slots-and-conflicts.md)).
 - Properties the model has no place for do not survive a read and a write.
 - A VTIMEZONE rule without COUNT is followed to 2199; the writer describes
-  a zone for ten years past its last use.
+  a zone for ten years past its last use. PHP reads an IANA zone from its own
+  database, so this matters for a zone that only the file defines: an event
+  without end can be an hour off after those ten years when the written file is
+  read again.
+- One TZID has one definition. A stream that defines it twice is read with the
+  last one, and the writer keeps the first: when you put together events of two
+  files that define one TZID in two ways, write them to separate files, or the
+  events of the second move to another time.
 
-[SPEC-001 §10](docs/spec/SPEC-001-calendar.md#10-known-limits) lists them
-with their reasons.
+[SPEC-001 §10](docs/spec/SPEC-001-calendar.md#10-known-limits) lists what the
+model leaves out.
 
 ## Architecture
 
@@ -453,10 +585,7 @@ with their reasons.
 | `src/Contract` | 2 | `EventSource`, `EventStore` |
 | `src/Provider` | 1 | `CalendarServiceProvider` |
 
-Details: [docs/README.md](docs/README.md). Quality gates and measured
-results: [QD-V480](docs/quality/QD-V480-COMPLIANCE.md). Working on the
-package: [CONTRIBUTING.md](CONTRIBUTING.md). Security policy:
-[SECURITY.md](SECURITY.md).
+Details: [docs/README.md](docs/README.md).
 
 ## Ecosystem
 
@@ -467,7 +596,7 @@ package: [CONTRIBUTING.md](CONTRIBUTING.md). Security policy:
           │      EventSource         └─ TimeZone: IANA, VTIMEZONE, floating          └─ conflicts
           │      (Google, Graph, CalDAV, database: packages of their own)
           └─ IcsWriter ◀─ Calendar
-kariricode/exception ^2.1.14   family bases · CAL 4900–4999
+kariricode/exception ^3.0   family bases · CAL 4900–4999
 ```
 
 The package reads and writes strings and returns values; it holds no state
@@ -532,6 +661,37 @@ try {
 }
 ```
 
+## Conformance
+
+This revision declares KaririCode Specification 4.11.0, ARFA 1.3 level 1 and ASVS 5.0 level 1 (`composer.json`, `extra.kariricode`). Its quality record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md).
+
+| Standard | Declared in `composer.json` |
+|---|---|
+| KaririCode Specification | 4.11.0 |
+| ARFA | 1.3, level 1 |
+| OWASP ASVS | 5.0, level 1 |
+| Error codes | CAL 4900–4999 |
+
+The documents it follows: RFC 5545 and RFC 6868, the IANA time zone
+database as shipped in ext-date, and ISO 8601 for week numbers
+([SPEC-001 §1](docs/spec/SPEC-001-calendar.md#1-scope)). The ASVS 5.0
+requirements the package touches, with the tests behind them:
+[SECURITY.md](SECURITY.md#asvs-50-requirement-map).
+
+## Compatibility
+
+The types marked `@api` are covered: within 2.x, a release does not remove or
+rename a type, a public method, a public property, a constant or an enum
+case, and does not change a signature in a way that breaks a caller
+(KaririCode Specification 4.11.0 §32.3). The promise also covers the codes of
+`CalendarCode` and the defaults of `CalendarLimits`, which a release may
+only make stricter in a major version. 2.2.0 makes one exception, for security:
+the rules of a `VTIMEZONE` take more steps, and so does a position of `BYSETPOS`
+that adds no time to a period, so `maxSteps` can refuse a calendar that 2.1.1
+accepted ([ADR-002](docs/adr/ADR-002-recurrence-on-the-wall-clock.md)). Message
+texts are not part of the promise; the types of `Core\Recurrence`, the helpers of
+`Core\Ics` and `Core\SystemClock` are `@internal`.
+
 ## Upgrading from 1.x
 
 2.0.0 keeps the codes, the families and the meaning of every failure, and
@@ -565,49 +725,19 @@ stream or the caller gave ([ADR-007](docs/adr/ADR-007-one-class-per-failure.md))
 | `ExpansionLimitException::occurrences()`, `iterations()` | unchanged; the budget is `$limit` |
 | `CalendarConfigurationException::invalidSetting($setting, $rule)` | `CalendarConfigurationException::outOfRange($setting, $maximum)` |
 
-## Conformance
-
-This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and
-ASVS 5.0 level 1 (`composer.json`, `extra.kariricode`). Its quality record,
-measured on the CI run of the revision, is
-[QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md).
-
-| Standard | Declared in `composer.json` |
-|---|---|
-| KaririCode Specification | 4.8.1 |
-| ARFA | 1.3, level 1 |
-| OWASP ASVS | 5.0, level 1 |
-| Error codes | CAL 4900–4999 |
-
-The documents it follows: RFC 5545 and RFC 6868, the IANA time zone
-database as shipped in ext-date, and ISO 8601 for week numbers
-([SPEC-001 §1](docs/spec/SPEC-001-calendar.md#1-scope)). The ASVS 5.0
-requirements the package touches, with the tests behind them:
-[SECURITY.md](SECURITY.md#asvs-50-requirement-map).
-
-## Compatibility
-
-The 47 `@api` types are covered: within 2.x, a release does not remove or
-rename a type, a public method, a public property, a constant or an enum
-case, and does not change a signature in a way that breaks a caller
-(KaririCode Specification 4.8 §32.3). The promise also covers the codes of
-`CalendarCode` and the defaults of `CalendarLimits`, which a release may
-only make stricter in a major version. Message texts are not part of it;
-the 24 types of `Core\Recurrence`, the helpers of `Core\Ics` and
-`Core\SystemClock` are `@internal`.
-
 ## Development
 
 The tools come from [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit)
 (`kcode`): `devkit.php` pins them, `devkit.lock` locks what they install,
 and they run the configs committed at the root; `require-dev` is empty.
-Install kcode 1.9.0 once, on PHP 8.4, then:
+Install once the `kcode` release that [ci.yml](.github/workflows/ci.yml) pins by
+version and SHA-256, then:
 
 ```bash
 composer install    # the runtime, from composer.lock
 kcode init          # the toolchain pinned in devkit.php, into .kcode/
 composer check      # every gate CI runs, in order
-composer security   # validate, audit of both locks, secret scan
+composer security   # validate, audit of both locks, secret scan, the fail-closed tests
 composer sbom       # CycloneDX 1.5 to sbom.cdx.json
 ```
 
@@ -621,7 +751,7 @@ composer sbom       # CycloneDX 1.5 to sbom.cdx.json
 | `test`, `test-unit`, `test-conformance` | `kcode test` | every suite, or one |
 | `mutation` | `kcode run infection` | MSI and covered MSI of at least 80%, over the unit suite |
 | `check` | the scripts above, in CI order | every gate |
-| `security` | `composer audit` of both locks, `kcode secret:scan` | advisories and secrets |
+| `security` | `composer audit` of both locks, `kcode secret:scan`, `kcode test --group=fail-closed` | advisories, secrets and the refusals of hostile input |
 | `sbom` | `kcode sbom` | a CycloneDX 1.5 SBOM |
 | `assure` | `kcode assure` | the gates of `check` and the dependency audit, as one decision |
 
@@ -631,10 +761,12 @@ the exports of `tests/Fixture/Ics`.
 
 ## Documentation
 
-- [SPEC-001: kariricode/calendar 2.0.0](docs/spec/SPEC-001-calendar.md)
+- [SPEC-001: the normative behaviour](docs/spec/SPEC-001-calendar.md)
 - [Architecture decision records](docs/adr) (7)
+- [QD-V4110-COMPLIANCE: kariricode/calendar 2.2.0](docs/quality/QD-V4110-COMPLIANCE.md)
 - [QD-V480-COMPLIANCE: kariricode/calendar](docs/quality/QD-V480-COMPLIANCE.md)
 - [QD-V460-COMPLIANCE: kariricode/calendar](docs/quality/QD-V460-COMPLIANCE.md)
+- [Compatibility with kariricode/exception 3](docs/quality/QD-EXCEPTION-3-COMPATIBILITY.md): historical: the checks with `kariricode/exception` 2.x and 3.x, before 2.2.0 required 3.x
 - [KaririCode\Calendar — Documentation](docs/README.md)
 
 ## Security

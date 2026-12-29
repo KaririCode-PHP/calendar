@@ -59,7 +59,10 @@ final readonly class ContentLine
             ++$position;
             $parameter = self::name(text: $text, position: $position, line: $line);
             self::expect(text: $text, position: $position, character: '=', line: $line);
-            $parameters[$parameter] = [...$parameters[$parameter] ?? [], ...self::values($text, $position)];
+
+            foreach (self::values($text, $position) as $value) {
+                $parameters[$parameter][] = $value;
+            }
         }
 
         self::expect(text: $text, position: $position, character: ':', line: $line);

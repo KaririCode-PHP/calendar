@@ -14,7 +14,8 @@ use KaririCode\Calendar\Exception\InvalidPeriodException;
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * The three forms of an iCalendar time and the date: a wall-clock time in
+ * Says when an event starts or ends, as people write it, in one of the three
+ * forms of an iCalendar time or as a date: a wall-clock time in
  * a zone (UTC or a TZID), a floating wall-clock time, and a date without
  * time. The value keeps the wall clock, so a recurrence advances by the
  * clock people read and not by elapsed seconds; timestamp() and
@@ -29,8 +30,15 @@ use KaririCode\Calendar\Exception\InvalidPeriodException;
  *
  * Example:
  *
- *     $start = Moment::of(new DateTimeImmutable('2026-12-21 09:00', new DateTimeZone('America/Sao_Paulo')));
- *     $start->timestamp(); // 1797854400
+ * ```php
+ * use KaririCode\Calendar\ValueObject\Moment;
+ *
+ * $nine = new DateTimeImmutable('2026-12-21 09:00', new DateTimeZone('America/Sao_Paulo'));
+ * $start = Moment::of($nine);
+ *
+ * assert($start->format() === '20261221T090000' && $start->zone->id === 'America/Sao_Paulo');
+ * assert($start->inUtc()->format() === '20261221T120000Z');
+ * ```
  *
  * References: ADR-005; RFC 5545 §3.3.4, §3.3.5.
  *

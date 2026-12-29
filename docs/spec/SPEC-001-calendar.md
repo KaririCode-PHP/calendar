@@ -1,8 +1,8 @@
-# SPEC-001 — kariricode/calendar 2.0.0
+# SPEC-001 — kariricode/calendar 2.x
 
 **Status:** Accepted
 **Date:** 2026-12-18
-**Specification:** KaririCode Specification 4.8.1, ARFA 1.3 level 1
+**Specification:** KaririCode Specification 4.11.0, ARFA 1.3 level 1
 
 The normative behaviour of the package. "MUST" and "MUST NOT" are used as in
 RFC 2119; each rule names the test class that checks it.
@@ -125,9 +125,10 @@ readonly (`SpecConformanceTest`).
    of no length when it falls inside it; a window of no length takes the
    instances it falls inside (`ExpanderTest`).
 10. An expansion MUST stop with `ExpansionLimitException` past `maxSteps`
-    steps or `maxOccurrences` occurrences; without COUNT the walk starts at
-    the period before the window ([ADR-002](../adr/ADR-002-recurrence-on-the-wall-clock.md),
-    `ExpanderTest`).
+    steps or `maxOccurrences` occurrences, and the steps of a period MUST be
+    counted before its times are held in memory; without COUNT the walk starts
+    at the period before the window ([ADR-002](../adr/ADR-002-recurrence-on-the-wall-clock.md),
+    `ExpanderTest`, `WalkerTest`).
 
 ## 6. Time zones
 
@@ -138,7 +139,8 @@ readonly (`SpecConformanceTest`).
 2. A VTIMEZONE becomes the transitions of its observances: DTSTART, the
    instances of RRULE and RDATE, each a local time on TZOFFSETFROM, put
    TZOFFSETTO in force; a rule without COUNT is walked from 1900 to the end
-   of 2199 (`IcsReaderTest`).
+   of 2199. The rules of one stream share `maxSteps`; each transition costs
+   twenty steps besides its walk, because the zone keeps it (`IcsReaderTest`).
 3. Floating times and dates are read on the zone the caller names when
    expanding, UTC by default (`ExpanderTest`, `MomentTest`)
    ([ADR-005](../adr/ADR-005-time-zones.md)).
@@ -158,7 +160,7 @@ readonly (`SpecConformanceTest`).
    of a defined zone MUST be refused when they are not (`EventTest`,
    `TimeZoneTest`).
 4. What the writer emits, the reader MUST read back to the same
-   occurrences (`IcsWriterTest`).
+   occurrences, within the limits of §10 (`IcsWriterTest`).
 
 ## 8. Availability
 
@@ -173,7 +175,7 @@ readonly (`SpecConformanceTest`).
 ## 9. Errors
 
 Codes come from block 4900–4999, prefix CAL, registered in kariricode/exception
-2.1.14 ([ADR-006](../adr/ADR-006-exceptions-and-the-cal-code-block.md),
+^3.0 ([ADR-006](../adr/ADR-006-exceptions-and-the-cal-code-block.md),
 `CodeBlockRegistryTest`, `ExceptionTest`). Each code MUST have one final
 class whose private constructor fixes it, on the kariricode/exception base of
 its family, and each rule one named constructor in a fixed text
@@ -203,9 +205,15 @@ refusal the reader turns into another is its previous exception.
 - Leap seconds are not expanded (BYSECOND=60 is refused).
 - Properties the model has no place for do not survive a read and a write.
 - A VTIMEZONE observance without COUNT is followed to 2199; the writer
-  describes a zone for ten years past its last use.
+  describes a zone for ten years past its last use, and the last offset holds
+  after it for a zone that only the stream defines.
+- One TZID has one definition: the reader takes the last one of a stream, and
+  the writer the first one of a calendar.
+- The writer has no limits: a text longer than `maxLineBytes` is written, and a
+  reader with that limit refuses it.
+- `CalendarLimits` counts bytes, components and steps, not memory or seconds.
 
 ## 11. Conformance
 
 `composer check` runs the gates of §29.1; the measured results of the
-release are in [QD-V480-COMPLIANCE](../quality/QD-V480-COMPLIANCE.md).
+release are in [QD-V4110-COMPLIANCE](../quality/QD-V4110-COMPLIANCE.md).

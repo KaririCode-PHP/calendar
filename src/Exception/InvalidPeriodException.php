@@ -29,13 +29,20 @@ use KaririCode\Exception\ValidationException;
  *
  * Side effects: none.
  *
- * Example: `new Duration(days: -1)` throws durationOutOfRange().
- * `Duration::parse('1 hour')` throws notDuration(). `new Period($friday,
- * $monday)` throws endsBeforeStart(). `new Occurrence($event, $end,
- * $start)` throws occurrenceEndsBeforeStart(). `Moment::date(2026, 2, 30)`
- * throws notADate(). `Moment::parse('2026-01-01')` throws notMomentText().
- * `Moment::parse('20260101T250000')` throws notTimeOfDay(). a moment in
- * the year 10000 throws yearOutOfRange().
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Calendar\Exception\CalendarCode;
+ * use KaririCode\Calendar\Exception\InvalidPeriodException;
+ * use KaririCode\Calendar\ValueObject\Period;
+ *
+ * try {
+ *     new Period(new DateTimeImmutable('2026-12-25'), new DateTimeImmutable('2026-12-21'));
+ * } catch (InvalidPeriodException $refused) {
+ * }
+ *
+ * assert(isset($refused) && $refused->errorCode === CalendarCode::InvalidPeriod);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-006, ADR-007.

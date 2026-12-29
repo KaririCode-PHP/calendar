@@ -28,8 +28,27 @@ use KaririCode\Exception\ProtocolException;
  *
  * Side effects: none.
  *
- * Example: a stream of 5 MiB read with maxBytes 4194304 throws
- * beyond(4194304).
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Calendar\Configuration\CalendarLimits;
+ * use KaririCode\Calendar\Core\Ics\IcsReader;
+ * use KaririCode\Calendar\Exception\StreamTooLargeException;
+ *
+ * $ics = implode("\r\n", [
+ *     'BEGIN:VCALENDAR',
+ *     'VERSION:2.0',
+ *     'PRODID:-//Acme//Planner//EN',
+ *     'END:VCALENDAR',
+ * ]);
+ *
+ * try {
+ *     new IcsReader(new CalendarLimits(maxBytes: 16))->read($ics);
+ * } catch (StreamTooLargeException $refused) {
+ * }
+ *
+ * assert(isset($refused) && $refused->limit === 16);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-006, ADR-007.

@@ -13,6 +13,7 @@ use KaririCode\Calendar\ValueObject\TimeZone;
 use KaririCode\Calendar\ValueObject\WeekdayNum;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -89,6 +90,7 @@ final class RecurrenceRuleTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('invalid')]
     public function aRuleTheRfcForbidsIsRefused(string $text, string $reason): void
     {
@@ -143,6 +145,8 @@ final class RecurrenceRuleTest extends TestCase
         yield 'BYSETPOS alone' => ['FREQ=MONTHLY;BYSETPOS=1', 'BYSETPOS needs another BYxxx rule part'];
         yield 'an unknown WKST' => ['FREQ=WEEKLY;WKST=XX', 'WKST is MO, TU, WE, TH, FR, SA or SU'];
         yield 'a bad UNTIL' => ['FREQ=DAILY;UNTIL=2026-12-24', 'UNTIL is neither DATE nor DATE-TIME text'];
+        yield 'a NUL byte in UNTIL' => ["FREQ=DAILY;UNTIL=20261224\0;WKST=MO", 'UNTIL is neither DATE nor DATE-TIME text'];
+        yield 'a NUL byte in BYDAY' => ["FREQ=MONTHLY;BYDAY=M\0O", 'a BYDAY value is a weekday with an optional ordinal, such as MO or -1SU'];
         yield 'a bad BYDAY' => ['FREQ=MONTHLY;BYDAY=FRIDAY', 'a BYDAY value is a weekday with an optional ordinal, such as MO or -1SU'];
         yield 'BYDAY with a sign and no number' => ['FREQ=MONTHLY;BYDAY=+FR', 'a BYDAY value is a weekday with an optional ordinal, such as MO or -1SU'];
         yield 'BYDAY 0' => ['FREQ=MONTHLY;BYDAY=0FR', 'a BYDAY value is a weekday with an optional ordinal, such as MO or -1SU'];
@@ -151,6 +155,7 @@ final class RecurrenceRuleTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aRefusedRulePartIsDataNotText(): void
     {
         try {

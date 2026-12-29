@@ -37,7 +37,25 @@ use KaririCode\Calendar\ValueObject\Period;
  *
  * Example:
  *
- *     $open = (new Availability())->slots($occurrences, $workday, lengthSeconds: 1800);
+ * ```php
+ * use KaririCode\Calendar\Core\Availability;
+ * use KaririCode\Calendar\Core\Expander;
+ * use KaririCode\Calendar\ValueObject\Duration;
+ * use KaririCode\Calendar\ValueObject\Event;
+ * use KaririCode\Calendar\ValueObject\Moment;
+ * use KaririCode\Calendar\ValueObject\Period;
+ *
+ * $review = new Event('review@example.com', Moment::parse('20261221T100000Z'),
+ *     duration: Duration::parse('PT1H'));
+ * $morning = new Period(
+ *     new DateTimeImmutable('2026-12-21T09:00:00Z'),
+ *     new DateTimeImmutable('2026-12-21T12:00:00Z'),
+ * );
+ * $occurrences = new Expander()->expand($review, $morning);
+ * $open = new Availability()->slots($occurrences, $morning, lengthSeconds: 3600);
+ *
+ * assert(count($open) === 2 && $open[1]->start->format('H:i') === '11:00');
+ * ```
  *
  * References: ADR-004; RFC 5545 §3.2.9, §3.6.4, §3.8.2.7.
  *

@@ -33,6 +33,9 @@ namespace KaririCode\Calendar\Core\Recurrence;
  */
 final readonly class DirectDays
 {
+    /** No month holds a weekday more often: a higher ordinal finds no day, so it is not looked for. */
+    private const int MOST_IN_A_MONTH = 5;
+
     private bool $applies;
 
     /** @var array<int> */
@@ -47,7 +50,8 @@ final readonly class DirectDays
     public function __construct(private Plan $plan)
     {
         $this->months = array_keys($plan->months);
-        $this->nth = array_map(static fn(int $key): array => [intdiv($key - (($key % 7) + 7) % 7, 7), (($key % 7) + 7) % 7], array_keys($plan->nthWeekdays));
+        $nth = array_map(static fn(int $key): array => [intdiv($key - (($key % 7) + 7) % 7, 7), (($key % 7) + 7) % 7], array_keys($plan->nthWeekdays));
+        $this->nth = $plan->nthInMonth ? array_values(array_filter($nth, static fn(array $pair): bool => abs($pair[0]) <= self::MOST_IN_A_MONTH)) : $nth;
         $this->monthDays = array_keys($plan->monthDays);
         $this->applies = $plan->frequency <= Plan::MONTHLY
             && $plan->weekNumbers === []

@@ -27,8 +27,19 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Side effects: none.
  *
- * Example: `new CalendarLimits(maxDepth: 0)` throws outOfRange('maxDepth',
- * 64).
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Calendar\Configuration\CalendarLimits;
+ * use KaririCode\Calendar\Exception\CalendarConfigurationException;
+ *
+ * try {
+ *     new CalendarLimits(maxDepth: 0);
+ * } catch (CalendarConfigurationException $refused) {
+ * }
+ *
+ * assert(isset($refused) && $refused->setting === 'maxDepth' && $refused->maximum === 64);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-006, ADR-007.

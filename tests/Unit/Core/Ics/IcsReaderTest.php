@@ -42,6 +42,7 @@ use KaririCode\Calendar\ValueObject\Occurrence;
 use KaririCode\Calendar\ValueObject\TimeZone;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -57,6 +58,34 @@ use PHPUnit\Framework\TestCase;
 final class IcsReaderTest extends TestCase
 {
     private const string FIXTURES = __DIR__ . '/../../../Fixture/Ics/';
+
+    #[Test]
+    public function unfoldedLinesPreservePhysicalStartAndExactByteLimit(): void
+    {
+        $reader = new LineReader(new CalendarLimits(maxLineBytes: 6));
+
+        self::assertSame([[2, 'aéxyz'], [6, 'b']], $reader->lines("\u{FEFF}\r\naé\n x\r\tyz\n\nb"));
+    }
+
+    #[Test]
+    public function foldedFirstNonblankLineReportsItsPhysicalNumber(): void
+    {
+        $reader = new LineReader(new CalendarLimits());
+
+        $this->expectException(MalformedLineException::class);
+        $this->expectExceptionMessage('[CAL_4903] Content line 3 is malformed: the stream starts with a folded line.');
+        $reader->lines("\r\n\n\tfirst");
+    }
+
+    #[Test]
+    public function foldedOverflowReportsTheOriginalLine(): void
+    {
+        $reader = new LineReader(new CalendarLimits(maxLineBytes: 3));
+
+        $this->expectException(LineTooLongException::class);
+        $this->expectExceptionMessage('[CAL_4904] Content line 2 is longer than 3 bytes once unfolded.');
+        $reader->lines("\nabc\r\n d");
+    }
 
     #[Test]
     public function aGoogleCalendarExportIsRead(): void
@@ -206,6 +235,7 @@ final class IcsReaderTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aTzidOutsideTheDatabaseWithoutVtimezoneIsRefused(): void
     {
         $this->expectException(UnknownTimeZoneException::class);
@@ -224,6 +254,7 @@ final class IcsReaderTest extends TestCase
      * @param class-string<CalendarException> $error
      */
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('rejected')]
     public function aStreamOutOfTheRulesIsRejected(string $stream, string $error, string $message): void
     {
@@ -244,6 +275,9 @@ final class IcsReaderTest extends TestCase
         yield 'too large' => [str_repeat('x', 4097), StreamTooLargeException::class, '[CAL_4901] The iCalendar stream is larger than 4096 bytes.'];
         yield 'not UTF-8' => [Ics::calendar(Ics::event('DTSTART:20261221T090000Z', "SUMMARY:\xC3\x28")), InvalidEncodingException::class, '[CAL_4902] The iCalendar stream must be UTF-8 (RFC 5545 §3.1.4).'];
         yield 'a NUL byte' => [Ics::calendar(Ics::event('DTSTART:20261221T090000Z', "SUMMARY:a\0b")), InvalidEncodingException::class, '[CAL_4902] The iCalendar stream must not hold a NUL byte (RFC 5545 §3.1).'];
+        yield 'a NUL byte in a date' => [$event("DTSTART:20261221\0"), InvalidEncodingException::class, '[CAL_4902] The iCalendar stream must not hold a NUL byte (RFC 5545 §3.1).'];
+        yield 'a NUL byte in a TZID' => [$event("DTSTART;TZID=Europe/Lisbon\0:20261221T090000"), InvalidEncodingException::class, '[CAL_4902] The iCalendar stream must not hold a NUL byte (RFC 5545 §3.1).'];
+        yield 'a NUL byte in a rule' => [$event('DTSTART:20261221T090000Z', "RRULE:FREQ=DAILY;UNTIL=20261231\0"), InvalidEncodingException::class, '[CAL_4902] The iCalendar stream must not hold a NUL byte (RFC 5545 §3.1).'];
         yield 'blank lines only' => ["\r\n\r\n", NotACalendarException::class, '[CAL_4913] The stream is not one VCALENDAR object: it holds no content line.'];
         yield 'a folded first line' => [" BEGIN:VCALENDAR\r\n", MalformedLineException::class, '[CAL_4903] Content line 1 is malformed: the stream starts with a folded line.'];
         yield 'a line too long' => [Ics::calendar(Ics::event('DTSTART:20261221T090000Z', 'SUMMARY:' . str_repeat('a', 300))), LineTooLongException::class, '[CAL_4904] Content line 8 is longer than 200 bytes once unfolded.'];
@@ -294,6 +328,7 @@ final class IcsReaderTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function whatARefusedStreamGaveIsDataNotText(): void
     {
         $reader = new IcsReader();
@@ -322,6 +357,7 @@ final class IcsReaderTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aVtimezoneMayNotSpendMoreStepsThanTheLimit(): void
     {
         $stream = Ics::calendar(
@@ -339,6 +375,38 @@ final class IcsReaderTest extends TestCase
 
         $this->expectException(ExpansionLimitException::class);
         (new IcsReader(new CalendarLimits(maxSteps: 10_000)))->read($stream);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    #[DataProvider('zonesTooLargeToHold')]
+    public function aVtimezoneIsRefusedBeforeItsTransitionsFillTheMemory(string $rule): void
+    {
+        $stream = Ics::calendar('BEGIN:VTIMEZONE', 'TZID:Busy', 'BEGIN:STANDARD', 'DTSTART:20260101T000000', 'TZOFFSETFROM:+0000', 'TZOFFSETTO:+0100', 'RRULE:' . $rule, 'END:STANDARD', 'END:VTIMEZONE', Ics::event('DTSTART;TZID=Busy:20261221T090000'));
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+
+        try {
+            (new IcsReader())->read($stream);
+            self::fail('refused');
+        } catch (ExpansionLimitException) {
+            self::assertLessThan(64 * 1_048_576, memory_get_peak_usage() - $before);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function zonesTooLargeToHold(): iterable
+    {
+        yield 'every second of a year in one period' => [Ics::everySecondOfTheYear()];
+        yield 'a second a period, 600 000 of them' => ['FREQ=SECONDLY;COUNT=600000'];
+    }
+
+    #[Test]
+    public function aRepeatedParameterKeepsItsValuesInOrder(): void
+    {
+        self::assertSame(['MEMBER' => ['a', 'b', 'c;d'], 'CN' => ['e']], ContentLine::parse('ATTENDEE;MEMBER=a,b;CN=e;member="c;d":mailto:f@example.com', 1)->parameters);
     }
 
     #[Test]
@@ -412,7 +480,10 @@ final class IcsReaderTest extends TestCase
         $event = static fn(string $uid): string => Ics::lines('BEGIN:VEVENT', 'UID:' . $uid, 'DTSTAMP:20261201T120000Z', 'DTSTART;TZID=Own/Zone:20261221T090000', 'DTEND;TZID=Own/Zone:20261221T100000', 'END:VEVENT');
         $stream = Ics::calendar(...[...$zone, $event('a'), $event('b'), $event('c')]);
 
-        self::assertCount(3, (new IcsReader(new CalendarLimits(maxSteps: 1380)))->read($stream)->events, 'two observances, 230 years of three steps each: the steps of one reading');
+        self::assertCount(3, (new IcsReader(new CalendarLimits(maxSteps: 10_540)))->read($stream)->events, 'two observances, 230 years of three steps each and 229 transitions of twenty: the steps of one reading');
+
+        $this->expectException(ExpansionLimitException::class);
+        (new IcsReader(new CalendarLimits(maxSteps: 10_539)))->read($stream);
     }
 
     #[Test]
@@ -420,7 +491,7 @@ final class IcsReaderTest extends TestCase
     {
         $stream = Ics::calendar('BEGIN:VTIMEZONE', 'TZID:Own/Count', 'BEGIN:DAYLIGHT', 'DTSTART:20070311T020000', 'TZOFFSETFROM:-0500', 'TZOFFSETTO:-0400', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU;COUNT=2', 'END:DAYLIGHT', 'BEGIN:STANDARD', 'DTSTART:20071104T020000', 'TZOFFSETFROM:-0400', 'TZOFFSETTO:-0500', 'RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU;COUNT=2', 'END:STANDARD', 'END:VTIMEZONE', Ics::event('DTSTART;TZID=Own/Count:20261221T090000'));
 
-        self::assertSame(-18000, (new IcsReader(new CalendarLimits(maxSteps: 16)))->read($stream)->events[0]->start->zone->offsetAt(1798200000), 'three years and two moves for each observance, not two centuries');
+        self::assertSame(-18000, (new IcsReader(new CalendarLimits(maxSteps: 56)))->read($stream)->events[0]->start->zone->offsetAt(1798200000), 'three years, two moves and one transition for each observance, not two centuries');
     }
 
     #[Test]

@@ -32,7 +32,36 @@ use Psr\Clock\ClockInterface;
  *
  * Example:
  *
- *     $container->register(new CalendarServiceProvider(new CalendarLimits(maxOccurrences: 5000)));
+ * ```php
+ * use KaririCode\Calendar\Configuration\CalendarLimits;
+ * use KaririCode\Calendar\Core\Expander;
+ * use KaririCode\Calendar\Core\Ics\IcsWriter;
+ * use KaririCode\Calendar\Provider\CalendarServiceProvider;
+ * use KaririCode\Contract\DI\BindableContainer;
+ *
+ * // The application passes its own container; this one is the smallest that serves
+ * $container = new class implements BindableContainer {
+ *     private array $services = [];
+ *     public function get(string $id): mixed
+ *     {
+ *         return $this->services[$id];
+ *     }
+ *     public function has(string $id): bool
+ *     {
+ *         return isset($this->services[$id]);
+ *     }
+ *     public function bind(string $abstract, callable|string|null $concrete, bool $singleton = false): void
+ *     {
+ *     }
+ *     public function instance(string $abstract, mixed $value): void
+ *     {
+ *         $this->services[$abstract] = $value;
+ *     }
+ * };
+ * new CalendarServiceProvider(new CalendarLimits(maxOccurrences: 5000))->register($container);
+ *
+ * assert($container->get(Expander::class) instanceof Expander && $container->has(IcsWriter::class));
+ * ```
  *
  * References: ADR-001; kariricode/contract, DI\ServiceProvider.
  *

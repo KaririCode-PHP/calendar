@@ -298,27 +298,38 @@ final class SpecConformanceTest extends TestCase
             }
 
             foreach (self::ownMethods($type) as $method) {
-                $name = $method->getName();
-
-                if (preg_match('/\Aget(?:[A-Z_]|\z)/', $name) === 1 && $method->getNumberOfParameters() === 0) {
-                    $found[] = $relative . '::' . $name . ': zero-argument getter (§18)';
-                }
-
-                if (preg_match('/\Aset[A-Z]/', $name) === 1) {
-                    $found[] = $relative . '::' . $name . ': setter (§18)';
-                }
-
-                if (in_array(needle: strtolower($name), haystack: ['toarray', 'fromarray', 'jsonserialize', 'tojson'], strict: true)) {
-                    $found[] = $relative . '::' . $name . ': serializes itself (§18)';
-                }
-
-                if (str_starts_with($name, '__') && $name !== '__construct') {
-                    $found[] = $relative . '::' . $name . ': magic method (§29.2)';
+                foreach (self::forbiddenMethodPatterns($method, $relative) as $violation) {
+                    $found[] = $violation;
                 }
             }
         }
 
         self::assertSame([], $found);
+    }
+
+    /** @return list<string> violations of the method naming and serialization rules */
+    private static function forbiddenMethodPatterns(ReflectionMethod $method, string $relative): array
+    {
+        $found = [];
+        $name = $method->getName();
+
+        if (preg_match('/\Aget(?:[A-Z_]|\z)/', $name) === 1 && $method->getNumberOfParameters() === 0) {
+            $found[] = $relative . '::' . $name . ': zero-argument getter (§18)';
+        }
+
+        if (preg_match('/\Aset[A-Z]/', $name) === 1) {
+            $found[] = $relative . '::' . $name . ': setter (§18)';
+        }
+
+        if (in_array(needle: strtolower($name), haystack: ['toarray', 'fromarray', 'jsonserialize', 'tojson'], strict: true)) {
+            $found[] = $relative . '::' . $name . ': serializes itself (§18)';
+        }
+
+        if (str_starts_with($name, '__') && $name !== '__construct') {
+            $found[] = $relative . '::' . $name . ': magic method (§29.2)';
+        }
+
+        return $found;
     }
 
     /** §30: no method takes an `object`; a parameter names the type it needs. */
@@ -567,14 +578,14 @@ final class SpecConformanceTest extends TestCase
         $composer = self::composer();
 
         self::assertSame(
-            ['php' => '^8.4', 'kariricode/contract' => '^2.16', 'kariricode/exception' => '^2.1.14', 'psr/clock' => '^1.0'],
+            ['php' => '^8.4', 'ext-mbstring' => '*', 'kariricode/contract' => '^2.16', 'kariricode/exception' => '^3.0', 'psr/clock' => '^1.0'],
             self::at($composer, 'require'),
-            'ADR-001: time zones from ext-date, the stamp of the writer through PSR-20, the container provider of kariricode/contract, and the families and the CAL block of kariricode/exception 2.1.14 (ADR-006)',
+            'ADR-001: time zones from ext-date, UTF-8 checks and folding through ext-mbstring, the stamp of the writer through PSR-20, the container provider of kariricode/contract, and the families and the CAL block of kariricode/exception 2.1.14 (ADR-006)',
         );
         // No QA tool in require-dev: the toolchain comes from devkit.php.
         self::assertNull(self::at($composer, 'require-dev'));
         self::assertSame(
-            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 1], 'spec' => '4.8.1', 'error-code-range' => 'CAL 4900–4999', 'providers' => [\KaririCode\Calendar\Provider\CalendarServiceProvider::class]],
+            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 1], 'spec' => '4.11.0', 'error-code-range' => 'CAL 4900–4999', 'providers' => [\KaririCode\Calendar\Provider\CalendarServiceProvider::class]],
             self::at($composer, 'extra', 'kariricode'),
             '§29.3 G4 and E-044',
         );

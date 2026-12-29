@@ -49,6 +49,9 @@ final readonly class ZoneReader
     /** 2199-12-31T23:59:59 as a wall time: how far an endless observance is followed. */
     private const int HORIZON = 7258118399;
 
+    /** The steps a transition costs besides its walk, because the zone keeps every one of them in memory. */
+    private const int TRANSITION = 20;
+
     public static function read(string $tzid, Component $timezone, Budget $budget): TimeZone
     {
         $observances = array_map(
@@ -113,6 +116,7 @@ final readonly class ZoneReader
                 break;
             }
 
+            $budget->spend(self::TRANSITION);
             $walls[] = $wall;
         }
 

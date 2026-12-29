@@ -15,9 +15,10 @@ use KaririCode\Calendar\Exception\CalendarConfigurationException;
  * is read only up to maxBytes, with no unfolded content line longer than
  * maxLineBytes, no more than maxComponents components nested no deeper
  * than maxDepth. An expansion returns at most maxOccurrences occurrences
- * and spends at most maxSteps steps across all the rules it walks. The
- * defaults hold a busy calendar of several years and refuse a stream
- * built to exhaust the process.
+ * and spends at most maxSteps steps across all the rules it walks; so
+ * does the reading of the time zones of a stream. The defaults hold a
+ * busy calendar of several years. They count bytes, components and steps,
+ * not memory: choose maxBytes for the memory_limit of the process.
  *
  * Preconditions: every limit from 1 to its ceiling.
  *
@@ -27,7 +28,15 @@ use KaririCode\Calendar\Exception\CalendarConfigurationException;
  *
  * Example:
  *
- *     $limits = new CalendarLimits(maxBytes: 1048576, maxOccurrences: 2000);
+ * ```php
+ * use KaririCode\Calendar\Configuration\CalendarLimits;
+ * use KaririCode\Calendar\Core\Ics\IcsReader;
+ *
+ * $limits = new CalendarLimits(maxBytes: 1_048_576, maxOccurrences: 2000);
+ * $reader = new IcsReader($limits);
+ *
+ * assert($limits->maxOccurrences === 2000 && $limits->maxDepth === 8);
+ * ```
  *
  * References: ADR-003; ASVS 5.0 V15.2.2, V5.2.1.
  *

@@ -29,6 +29,12 @@ final class Ics
         return implode("\r\n", $lines) . "\r\n";
     }
 
+    /** A rule that names every second of every day of a year: 31.5 million times in one period. */
+    public static function everySecondOfTheYear(): string
+    {
+        return 'FREQ=YEARLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;BYHOUR=' . implode(',', range(0, 23)) . ';BYMINUTE=' . implode(',', range(0, 59)) . ';BYSECOND=' . implode(',', range(0, 59));
+    }
+
     /** A time on an IANA zone, "Y-m-d H:i[:s]". */
     public static function at(string $time, string $zone = 'America/New_York'): Moment
     {

@@ -57,11 +57,8 @@ final readonly class LineReader
             }
 
             if ($text[0] === ' ' || $text[0] === "\t") {
-                if ($current === null) {
-                    throw MalformedLineException::startsFolded($index + 1);
-                }
-
-                $current = [$current[0], $current[1] . substr($text, 1)];
+                $current ??= throw MalformedLineException::startsFolded($index + 1);
+                $current[1] .= substr($text, 1);
             } else {
                 if ($current !== null) {
                     $lines[] = $current;

@@ -19,7 +19,8 @@ satisfies, and a naive expansion loops for as long as the rule allows.
 - The walk is a port of python-dateutil's `rrule` algorithm: period by
   period (a year, a month, a week from WKST, a day, an hour, a minute, a
   second), the days of the period that pass the day parts, each at every
-  time of the period, then BYSETPOS over that list; below a day, BYHOUR,
+  time of the period, then BYSETPOS over that list, which is not built: each
+  position gives the day and the time it names; below a day, BYHOUR,
   BYMINUTE and BYSECOND at the frequency's level are reached by repeated
   steps of the interval, so the walk stays on the lattice DTSTART + k ×
   INTERVAL. Days are counted with integers (`Civil`), not DateTime objects.
@@ -44,12 +45,19 @@ satisfies, and a naive expansion loops for as long as the rule allows.
   instead of at DTSTART, on the same lattice; with COUNT it starts at
   DTSTART, because the instances before the window count.
 - Every expansion has a budget (`CalendarLimits::$maxSteps`, 2 000 000 by
-  default): days looked at and times produced in each period, and each
-  move to the next period, one per interval for HOURLY, MINUTELY and
-  SECONDLY, a search that finds no time included; and returns at most
-  `maxOccurrences` occurrences (10 000). Past either, it stops with an
-  `ExpansionLimitException` rather than truncating silently
-  (`WalkerTest` pins the cost of each kind of walk).
+  default): in each period the days looked at and the times produced, or the
+  positions of BYSETPOS instead of the times, paid before the times are
+  built, and each move to the next period, one per interval for HOURLY,
+  MINUTELY and SECONDLY, a search that finds no time included; and returns at
+  most `maxOccurrences` occurrences (10 000). Past either, it stops with an
+  `ExpansionLimitException` rather than truncating silently (`WalkerTest`
+  pins the cost of each kind of walk).
+- 2.2.0 counts more than 2.1.1 for the same work: twenty steps for each
+  transition of a VTIMEZONE rule, because the zone keeps every one of them,
+  and one for each position of BYSETPOS that adds no time to a period.
+  `maxSteps` can therefore refuse a calendar that 2.1.1 accepted. Doing this
+  within 2.x is an exception to Specification 4.11.0 §32.3, made for
+  security.
 
 ## Consequences
 

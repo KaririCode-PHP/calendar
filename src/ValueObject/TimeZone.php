@@ -31,8 +31,14 @@ use KaririCode\Calendar\Exception\UnknownTimeZoneException;
  *
  * Example:
  *
- *     $zone = TimeZone::named('America/Sao_Paulo');
- *     $zone->offsetAt(1798761600); // -10800
+ * ```php
+ * use KaririCode\Calendar\ValueObject\TimeZone;
+ *
+ * $zone = TimeZone::named('America/Sao_Paulo');
+ *
+ * assert($zone->offsetAt(1_798_761_600) === -10_800);
+ * assert(TimeZone::fixed(3600)->offsetAt(0) === 3600);
+ * ```
  *
  * References: ADR-005; RFC 5545 §3.2.19, §3.3.5, §3.6.5.
  *

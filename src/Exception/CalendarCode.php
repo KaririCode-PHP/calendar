@@ -27,7 +27,19 @@ use Override;
  *
  * Example:
  *
- *     $error->errorCode === CalendarCode::InvalidRule; // CAL_4920
+ * ```php
+ * use KaririCode\Calendar\Exception\CalendarCode;
+ * use KaririCode\Calendar\Exception\InvalidRuleException;
+ * use KaririCode\Calendar\ValueObject\RecurrenceRule;
+ *
+ * try {
+ *     RecurrenceRule::parse('FREQ=OFTEN');
+ * } catch (InvalidRuleException $refused) {
+ * }
+ *
+ * assert(isset($refused) && $refused->errorCode === CalendarCode::InvalidRule);
+ * assert(CalendarCode::InvalidRule->value === 4920 && CalendarCode::prefix() === 'CAL');
+ * ```
  *
  * References: ADR-006; kariricode/exception, CODE-BLOCKS.md.
  *

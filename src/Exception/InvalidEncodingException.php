@@ -27,8 +27,22 @@ use KaririCode\Exception\ProtocolException;
  *
  * Side effects: none.
  *
- * Example: a stream in ISO-8859-1 with an accented letter throws
- * notUtf8(). a stream with a NUL byte throws holdsNul().
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Calendar\Core\Ics\IcsReader;
+ * use KaririCode\Calendar\Exception\CalendarCode;
+ * use KaririCode\Calendar\Exception\InvalidEncodingException;
+ *
+ * $ics = "BEGIN:VCALENDAR\r\nSUMMARY:Reuni\xE3o\r\n";   // ISO-8859-1
+ *
+ * try {
+ *     new IcsReader()->read($ics);
+ * } catch (InvalidEncodingException $refused) {
+ * }
+ *
+ * assert(isset($refused) && $refused->errorCode === CalendarCode::InvalidEncoding);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-006, ADR-007.

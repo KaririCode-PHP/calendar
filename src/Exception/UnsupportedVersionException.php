@@ -27,7 +27,25 @@ use KaririCode\Exception\ProtocolException;
  *
  * Side effects: none.
  *
- * Example: VERSION:1.0 throws notRfc5545('1.0').
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Calendar\Core\Ics\IcsReader;
+ * use KaririCode\Calendar\Exception\UnsupportedVersionException;
+ *
+ * $ics = implode("\r\n", [
+ *     'BEGIN:VCALENDAR',
+ *     'VERSION:1.0',
+ *     'END:VCALENDAR',
+ * ]);
+ *
+ * try {
+ *     new IcsReader()->read($ics);
+ * } catch (UnsupportedVersionException $refused) {
+ * }
+ *
+ * assert(isset($refused) && $refused->version === '1.0');
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-006, ADR-007.

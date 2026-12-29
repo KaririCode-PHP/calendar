@@ -29,8 +29,27 @@ use KaririCode\Exception\ProtocolException;
  *
  * Side effects: none.
  *
- * Example: a DESCRIPTION of 1 MiB read with maxLineBytes 262144 throws
- * beyond($line, 262144).
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Calendar\Configuration\CalendarLimits;
+ * use KaririCode\Calendar\Core\Ics\IcsReader;
+ * use KaririCode\Calendar\Exception\LineTooLongException;
+ *
+ * $ics = implode("\r\n", [
+ *     'BEGIN:VCALENDAR',
+ *     'VERSION:2.0',
+ *     'PRODID:-//Acme//Planner//EN',
+ * ]);
+ * $ics .= "\r\nDESCRIPTION:" . str_repeat('x', 100);
+ *
+ * try {
+ *     new IcsReader(new CalendarLimits(maxLineBytes: 64))->read($ics);
+ * } catch (LineTooLongException $refused) {
+ * }
+ *
+ * assert(isset($refused) && $refused->contentLine === 4 && $refused->limit === 64);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-006, ADR-007.

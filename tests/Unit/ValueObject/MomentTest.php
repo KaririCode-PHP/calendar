@@ -11,6 +11,7 @@ use KaririCode\Calendar\ValueObject\Moment;
 use KaririCode\Calendar\ValueObject\TimeZone;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -71,6 +72,7 @@ final class MomentTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('malformed')]
     public function textOutOfTheGrammarIsRefused(string $text, string $rule): void
     {
@@ -91,6 +93,8 @@ final class MomentTest extends TestCase
         yield 'separators' => ['2026-12-21', $grammar];
         yield 'a short time' => ['20261221T0900', $grammar];
         yield 'a trailing new line' => ["20261221\n", $grammar];
+        yield 'a NUL byte after the date' => ["20261221\0", $grammar];
+        yield 'a NUL byte in the time' => ["20261221T0900\x00Z", $grammar];
         yield 'hour 24' => ['20261221T240000', $clock];
         yield 'minute 60' => ['20261221T096000', $clock];
         yield 'leap second' => ['20261221T235960', $clock];
@@ -99,6 +103,7 @@ final class MomentTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aDateThatDoesNotExistIsRefused(): void
     {
         foreach (['20260230', '20261301', '20260001', '20260100', '20250229'] as $text) {

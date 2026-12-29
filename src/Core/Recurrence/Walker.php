@@ -19,7 +19,8 @@ use Generator;
  * the rule produces it, and COUNT, UNTIL and the zone are the caller's.
  * A YEARLY walk with BYMONTH looks at the days of those months only. The
  * walk stops after the last time not later than $endWall, and charges
- * the budget for its steps: periods, days looked at, times produced.
+ * the budget for its steps before it takes them: periods, days looked at,
+ * times produced, or the positions of BYSETPOS that name them.
  * near() starts the walk at the period before a wall time instead of at
  * DTSTART, on the same lattice; a caller counting instances (COUNT) must
  * start at DTSTART.
@@ -51,9 +52,6 @@ final readonly class Walker
     /** @var list<int> */
     private array $monthOrder;
 
-    /** @var list<int> */
-    private array $hourTimes;
-
     public function __construct(private Plan $plan)
     {
         $this->matcher = new DayMatcher($plan);
@@ -62,7 +60,6 @@ final readonly class Walker
         $months = array_keys($plan->months);
         sort($months);
         $this->monthOrder = $months;
-        $this->hourTimes = self::hourTimes($plan);
     }
 
     /**
@@ -73,8 +70,7 @@ final readonly class Walker
         $current = $this->plan->empty ? null : $cursor;
 
         while ($current !== null && $this->begins($current) <= $endWall) {
-            [$walls, $filtered, $work] = $this->period($current);
-            $budget->spend($work);
+            [$walls, $filtered] = $this->period($current, $budget);
 
             foreach ($walls as $wall) {
                 if ($wall > $endWall) {
@@ -118,14 +114,29 @@ final readonly class Walker
     }
 
     /**
-     * The times of one period, whether a day was refused, and the work.
+     * The times of one period and whether a day was refused. The period
+     * pays before anything is built, for the days looked at and each time
+     * of each day that passes: a rule can name every second of a year, too
+     * many times to hold. With BYSETPOS it pays for the positions instead,
+     * because only the times they name are built.
      *
-     * @return array{list<int>, bool, int}
+     * @return array{list<int>, bool}
      */
-    private function period(Cursor $cursor): array
+    private function period(Cursor $cursor, Budget $budget): array
     {
-        $times = $this->times($cursor);
         [$matched, $looked] = $this->matched($cursor);
+        [$hours, $minutes, $seconds] = $matched === [] ? [[], [], []] : $this->clock($cursor);
+        $each = count($hours) * count($minutes) * count($seconds);
+        $filtered = count($matched) !== $looked;
+
+        if ($this->plan->setPositions !== []) {
+            $budget->spend($looked + count($this->plan->setPositions));
+
+            return [$this->positions(days: array_values($matched), clock: [$hours, $minutes, $seconds], each: $each), $filtered];
+        }
+
+        $budget->spend($looked + count($matched) * $each);
+        $times = Plan::times(hours: $hours, minutes: $minutes, seconds: $seconds);
         $walls = [];
 
         foreach ($matched as $day) {
@@ -134,11 +145,7 @@ final readonly class Walker
             }
         }
 
-        if ($this->plan->setPositions !== []) {
-            $walls = $this->positions($walls);
-        }
-
-        return [$walls, count($matched) !== $looked, $looked + count($walls)];
+        return [$walls, $filtered];
     }
 
     /**
@@ -193,28 +200,26 @@ final readonly class Walker
     }
 
     /**
-     * The seconds of the day the period holds.
+     * The hours, minutes and seconds the period holds, each ascending.
      *
-     * @return list<int>
+     * @return array{list<int>, list<int>, list<int>}
      */
-    private function times(Cursor $cursor): array
+    private function clock(Cursor $cursor): array
     {
         $plan = $this->plan;
 
         if ($plan->frequency < Plan::HOURLY) {
-            return $plan->times;
+            return [$plan->hours, $plan->minutes, $plan->seconds];
         }
 
         if (!$this->valid($cursor)) {
-            return [];
+            return [[], [], []];
         }
 
-        $hour = $cursor->hour * 3600;
-
         return match ($plan->frequency) {
-            Plan::HOURLY => array_map(static fn(int $time): int => $hour + $time, $this->hourTimes),
-            Plan::MINUTELY => array_map(static fn(int $second): int => $hour + $cursor->minute * 60 + $second, $plan->seconds),
-            default => [$hour + $cursor->minute * 60 + $cursor->second],
+            Plan::HOURLY => [[$cursor->hour], $plan->minutes, $plan->seconds],
+            Plan::MINUTELY => [[$cursor->hour], [$cursor->minute], $plan->seconds],
+            default => [[$cursor->hour], [$cursor->minute], [$cursor->second]],
         };
     }
 
@@ -229,22 +234,28 @@ final readonly class Walker
     }
 
     /**
-     * BYSETPOS: the nth times of the period's list, ascending.
+     * BYSETPOS: the nth times of the period, ascending. Each position
+     * names its day, hour, minute and second, so the list of the period is
+     * not built.
      *
-     * @param list<int> $walls
+     * @param list<int> $days
+     * @param array{list<int>, list<int>, list<int>} $clock hours, minutes and seconds
+     * @param int $each the times of one day
      *
      * @return list<int>
      */
-    private function positions(array $walls): array
+    private function positions(array $days, array $clock, int $each): array
     {
-        $count = count($walls);
+        [$hours, $minutes, $seconds] = $clock;
+        $count = count($days) * $each;
         $picked = [];
 
         foreach ($this->plan->setPositions as $position) {
             $index = $position > 0 ? $position - 1 : $count + $position;
 
             if ($index >= 0 && $index < $count) {
-                $picked[] = $walls[$index];
+                $minute = intdiv($index % $each, count($seconds));
+                $picked[] = $days[intdiv($index, $each)] * Civil::DAY + $hours[intdiv($minute, count($minutes))] * 3600 + $minutes[$minute % count($minutes)] * 60 + $seconds[$index % count($seconds)];
             }
         }
 
@@ -293,24 +304,6 @@ final readonly class Walker
         $interval = $this->plan->interval;
 
         return intdiv(max(0, $distance), $interval) * $interval;
-    }
-
-    /**
-     * The minutes and seconds of an HOURLY period, ascending.
-     *
-     * @return list<int>
-     */
-    private static function hourTimes(Plan $plan): array
-    {
-        $times = [];
-
-        foreach ($plan->minutes as $minute) {
-            foreach ($plan->seconds as $second) {
-                $times[] = $minute * 60 + $second;
-            }
-        }
-
-        return $times;
     }
 
     /**

@@ -24,8 +24,12 @@ use KaririCode\Calendar\Exception\InvalidPeriodException;
  *
  * Example:
  *
- *     Duration::parse('P1DT2H')->seconds; // 7200
- *     (new Duration(days: 14))->format(); // P2W
+ * ```php
+ * use KaririCode\Calendar\ValueObject\Duration;
+ *
+ * assert(Duration::parse('P1DT2H')->seconds === 7200);
+ * assert(new Duration(days: 14)->format() === 'P2W');
+ * ```
  *
  * References: ADR-002; RFC 5545 §3.3.6, §3.8.2.5.
  *

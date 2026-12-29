@@ -34,11 +34,23 @@ namespace KaririCode\Calendar\Exception;
  *
  * Example:
  *
- *     try {
- *         $calendar = $reader->read($ics);
- *     } catch (StreamRejectedException $e) {
- *         return $upload->refuse($e->errorCode);
- *     }
+ * ```php
+ * use KaririCode\Calendar\Core\Ics\IcsReader;
+ * use KaririCode\Calendar\Exception\CalendarCode;
+ * use KaririCode\Calendar\Exception\StreamRejectedException;
+ *
+ * $ics = implode("\r\n", [
+ *     'BEGIN:VCALENDAR',
+ *     'VERSION:2.0',
+ * ]);
+ *
+ * try {
+ *     new IcsReader()->read($ics);   // a truncated upload
+ * } catch (StreamRejectedException $refused) {
+ * }
+ *
+ * assert(isset($refused) && $refused->errorCode === CalendarCode::UnbalancedComponent);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4; ADR-006, ADR-007.
  *

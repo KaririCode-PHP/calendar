@@ -29,15 +29,32 @@ use Throwable;
  *
  * Side effects: none.
  *
- * Example: SEQUENCE:one throws notInteger('SEQUENCE'). TZOFFSETTO:+25:00
- * throws notUtcOffset('TZOFFSETTO'). DURATION:-PT1H throws
- * notDuration('DURATION', $refusal), the refusal of Duration::parse()
- * chained. DTSTART:20260101,20260102 throws notOneMoment('DTSTART').
- * DTSTART;VALUE=TEXT:x throws notMomentType('DTSTART'). DTSTART:2026-01-01
- * throws notMomentText('DTSTART', $refusal), the refusal of
- * Moment::parse() chained. DTSTART;VALUE=DATE:20260101T090000 throws
- * typeMismatch('DTSTART'). STATUS:DONE in a VEVENT throws unknownStatus().
- * TRANSP:CLEAR throws unknownTransparency().
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Calendar\Core\Ics\IcsReader;
+ * use KaririCode\Calendar\Exception\InvalidPropertyValueException;
+ *
+ * $ics = implode("\r\n", [
+ *     'BEGIN:VCALENDAR',
+ *     'VERSION:2.0',
+ *     'PRODID:-//Acme//Planner//EN',
+ *     'BEGIN:VEVENT',
+ *     'UID:review@example.com',
+ *     'DTSTAMP:20261201T000000Z',
+ *     'DTSTART:20261221T130000Z',
+ *     'SEQUENCE:one',
+ *     'END:VEVENT',
+ *     'END:VCALENDAR',
+ * ]);
+ *
+ * try {
+ *     new IcsReader()->read($ics);
+ * } catch (InvalidPropertyValueException $refused) {
+ * }
+ *
+ * assert(isset($refused) && $refused->property === 'SEQUENCE');
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-006, ADR-007.

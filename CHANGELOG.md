@@ -4,6 +4,59 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [2.2.0] - 2026-12-28
+
+### Security
+
+- Reading and expanding a calendar from outside stay within `CalendarLimits`. A recurrence rule, also one of
+  a `VTIMEZONE`, could use far more memory or time than its steps counted, and end the process. A period now
+  pays its steps before its times are built, and `BYSETPOS` builds only the times that its positions name.
+  Long folded lines and repeated parameters are read in linear time.
+- **`maxSteps` can refuse a calendar that 2.1.1 accepted** (`CAL_4921`), because each transition of a
+  `VTIMEZONE` rule costs twenty steps more. A time zone of Outlook takes 13 800 steps instead of 1 800, so
+  with the defaults one stream can use 144 of them instead of 1 111. A rule with `BYSETPOS` takes one step
+  more for each position that adds no time to a period, such as the fifth Monday in a month with four. The
+  defaults keep their values. If you lowered `maxSteps`, or read files that define many time zones, give
+  `CalendarLimits` a higher value.
+
+### Changed
+
+- **`kariricode/exception` ^3.0 is required.** 2.x is no longer accepted, because its support ends.
+  Exception 3.0 changes no class, family, code or message of the exceptions of this package. Only code that
+  uses `InvalidCodeBlockException`, `InvalidErrorCodeTableException` or `InvalidFailureException` of
+  `kariricode/exception` may have to change: 3.0 replaces the last two by six classes, and every one is
+  built by a named constructor. See its
+  [upgrade guide](https://github.com/KaririCode-PHP/exception/blob/main/UPGRADE.md#upgrading-from-2x-to-30).
+- The tests that check a refusal form the PHPUnit group `fail-closed`, and
+  `composer security` runs it.
+- The package declares KaririCode Specification 4.11.0 (`extra.kariricode.spec`), and its quality
+  record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md). CI runs the gates with
+  KaririCode DevKit 1.15.0, pinned by version and SHA-256.
+
+### Fixed
+
+- Composer requires `ext-mbstring`: events, time zones and the .ics text call it, so an installation without
+  it failed at run time.
+
+### Documentation
+
+- The README says how much memory and time the default limits allow, and which value of `maxBytes` fits PHP's
+  default `memory_limit`. It also names two limits of time zones that only a file defines: ten years after the
+  last use, and one definition for each TZID.
+- SECURITY.md names the remaining risks and the deadlines for security corrections.
+- The README opens with what the library is for, its use cases and its feature
+  families (Specification 4.11.0 §17.2, E-101), and its
+  quickstart is one self-contained iCalendar example.
+
+## [2.1.1] - 2026-12-20
+
+### Documentation
+
+- Route private vulnerability reports to security@kariricode.org and clarify the
+  support boundaries in `SECURITY.md`. No runtime changes.
+
 ## [2.1.0] - 2026-12-18
 
 ### Added

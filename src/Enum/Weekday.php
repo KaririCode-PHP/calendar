@@ -23,7 +23,12 @@ namespace KaririCode\Calendar\Enum;
  *
  * Example:
  *
- *     Weekday::from('SU')->index(); // 6
+ * ```php
+ * use KaririCode\Calendar\Enum\Weekday;
+ *
+ * assert(Weekday::from('SU')->index() === 6);
+ * assert(Weekday::ofIndex(7) === Weekday::Monday);
+ * ```
  *
  * References: ADR-002; RFC 5545 §3.3.10.
  *

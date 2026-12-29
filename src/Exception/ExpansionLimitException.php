@@ -29,9 +29,28 @@ use KaririCode\Exception\ResourceExhaustedException;
  *
  * Side effects: none.
  *
- * Example: a window of a century over FREQ=MINUTELY with maxOccurrences
- * 10000 throws occurrences(10000). FREQ=SECONDLY;BYMONTH=2;BYMONTHDAY=30
- * throws iterations(2000000).
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Calendar\Configuration\CalendarLimits;
+ * use KaririCode\Calendar\Core\Expander;
+ * use KaririCode\Calendar\Exception\ExpansionLimitException;
+ * use KaririCode\Calendar\ValueObject\Event;
+ * use KaririCode\Calendar\ValueObject\Moment;
+ * use KaririCode\Calendar\ValueObject\Period;
+ * use KaririCode\Calendar\ValueObject\RecurrenceRule;
+ *
+ * $daily = new Event('a@example.com', Moment::parse('20260101T090000Z'),
+ *     rule: RecurrenceRule::parse('FREQ=DAILY'));
+ * $year = new Period(new DateTimeImmutable('2026-01-01Z'), new DateTimeImmutable('2027-01-01Z'));
+ *
+ * try {
+ *     new Expander(new CalendarLimits(maxOccurrences: 100))->expand($daily, $year);
+ * } catch (ExpansionLimitException $refused) {
+ * }
+ *
+ * assert(isset($refused) && $refused->limit === 100);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-002; ADR-006, ADR-007.

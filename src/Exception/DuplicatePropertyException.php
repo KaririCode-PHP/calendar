@@ -28,7 +28,32 @@ use KaririCode\Exception\ProtocolException;
  *
  * Side effects: none.
  *
- * Example: a VEVENT with two DTSTART lines throws in('DTSTART', 'VEVENT').
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Calendar\Core\Ics\IcsReader;
+ * use KaririCode\Calendar\Exception\DuplicatePropertyException;
+ *
+ * $ics = implode("\r\n", [
+ *     'BEGIN:VCALENDAR',
+ *     'VERSION:2.0',
+ *     'PRODID:-//Acme//Planner//EN',
+ *     'BEGIN:VEVENT',
+ *     'UID:review@example.com',
+ *     'DTSTAMP:20261201T000000Z',
+ *     'DTSTART:20261221T130000Z',
+ *     'DTSTART:20261222T130000Z',
+ *     'END:VEVENT',
+ *     'END:VCALENDAR',
+ * ]);
+ *
+ * try {
+ *     new IcsReader()->read($ics);
+ * } catch (DuplicatePropertyException $refused) {
+ * }
+ *
+ * assert(isset($refused) && $refused->property === 'DTSTART' && $refused->component === 'VEVENT');
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-006, ADR-007.

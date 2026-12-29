@@ -29,8 +29,26 @@ use KaririCode\Exception\ValidationException;
  *
  * Side effects: none.
  *
- * Example: `$availability->slots($occurrences, $window, 0)` throws
- * slotTooShort().
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Calendar\Core\Availability;
+ * use KaririCode\Calendar\Exception\CalendarCode;
+ * use KaririCode\Calendar\Exception\InvalidRequestException;
+ * use KaririCode\Calendar\ValueObject\Period;
+ *
+ * $morning = new Period(
+ *     new DateTimeImmutable('2026-12-21T09:00:00Z'),
+ *     new DateTimeImmutable('2026-12-21T12:00:00Z'),
+ * );
+ *
+ * try {
+ *     new Availability()->slots([], $morning, lengthSeconds: 0);
+ * } catch (InvalidRequestException $refused) {
+ * }
+ *
+ * assert(isset($refused) && $refused->errorCode === CalendarCode::InvalidRequest);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4, E-047, E-073, E-074;
  * ADR-006, ADR-007.

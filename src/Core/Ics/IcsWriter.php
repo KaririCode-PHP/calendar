@@ -33,7 +33,25 @@ use Psr\Clock\ClockInterface;
  *
  * Example:
  *
- *     file_put_contents('team.ics', (new IcsWriter())->write($calendar));
+ * ```php
+ * use KaririCode\Calendar\Core\Ics\IcsWriter;
+ * use KaririCode\Calendar\ValueObject\Calendar;
+ * use KaririCode\Calendar\ValueObject\Event;
+ * use KaririCode\Calendar\ValueObject\Moment;
+ * use Psr\Clock\ClockInterface;
+ *
+ * $clock = new class implements ClockInterface {
+ *     public function now(): DateTimeImmutable
+ *     {
+ *         return new DateTimeImmutable('2026-12-01T00:00:00Z');
+ *     }
+ * };
+ * $event = new Event('review@example.com', Moment::parse('20261221T130000Z'), summary: 'Review');
+ * $ics = new IcsWriter($clock)->write(new Calendar([$event]));
+ *
+ * assert(str_contains($ics, "DTSTAMP:20261201T000000Z\r\n"));
+ * assert(str_contains($ics, "SUMMARY:Review\r\n"));
+ * ```
  *
  * References: ADR-003; ADR-005; RFC 5545 §3.1, §3.4, §3.6.
  *
