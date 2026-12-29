@@ -438,13 +438,16 @@ defaults hold a busy calendar of several years.
 The limits count bytes, components and steps, not memory or seconds. Choose
 them for the process that reads:
 
-- **Memory.** An ordinary export takes about 13 times its size while it is
-  read, and a stream can need up to 170 times its size. With PHP's default
-  `memory_limit` of 128M, read files of strangers with a `maxBytes` of 512 KiB.
-  When the memory runs out, PHP ends the process: there is no exception to
-  catch.
-- **Time.** A call that spends all the default steps runs for about ten seconds
-  on PHP 8.4 without JIT. Lower `maxSteps` where a request must answer sooner.
+- **Memory.** An ordinary export takes about 20 times its size while it is
+  read, and a stream can need up to 170 times its size. Within the default
+  `maxSteps`, the rules can add up to 50 MB. With PHP's default `memory_limit` of
+  128M, read files of strangers with a `maxBytes` of 256 KiB, which leaves room
+  for your application. When the memory runs out, PHP ends the process: there is
+  no exception to catch.
+- **Time.** On PHP 8.4 without JIT, a call that spends all the default steps runs
+  for 4 to 30 seconds, depending on the rule and its time zone, and a stream of
+  4 MiB can add about 25 seconds. Lower `maxSteps` and `maxBytes` where a request
+  must answer sooner.
 - **Writing.** `IcsWriter` has no limits. It describes each time zone for every
   year between its first and its last use, so check the years of an imported
   calendar before you write it again.
@@ -682,10 +685,12 @@ rename a type, a public method, a public property, a constant or an enum
 case, and does not change a signature in a way that breaks a caller
 (KaririCode Specification 4.11.0 §32.3). The promise also covers the codes of
 `CalendarCode` and the defaults of `CalendarLimits`, which a release may
-only make stricter in a major version. A security correction may count more
-steps for the same work; the changelog says so. Message texts are not part of it;
-the types of `Core\Recurrence`, the helpers of `Core\Ics` and
-`Core\SystemClock` are `@internal`.
+only make stricter in a major version. 2.2.0 makes one exception, for security: a
+rule with `BYSETPOS` and a rule of a `VTIMEZONE` take more steps, so `maxSteps`
+can refuse a calendar that 2.1.1 accepted
+([ADR-002](docs/adr/ADR-002-recurrence-on-the-wall-clock.md)). Message texts are
+not part of the promise; the types of `Core\Recurrence`, the helpers of
+`Core\Ics` and `Core\SystemClock` are `@internal`.
 
 ## Upgrading from 1.x
 

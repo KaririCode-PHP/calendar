@@ -44,12 +44,18 @@ satisfies, and a naive expansion loops for as long as the rule allows.
   instead of at DTSTART, on the same lattice; with COUNT it starts at
   DTSTART, because the instances before the window count.
 - Every expansion has a budget (`CalendarLimits::$maxSteps`, 2 000 000 by
-  default): days looked at, times produced and positions of BYSETPOS in each
-  period, paid before the times are built, and each move to the next period,
-  one per interval for HOURLY, MINUTELY and SECONDLY, a search that finds no
-  time included; and returns at most `maxOccurrences` occurrences (10 000).
-  Past either, it stops with an `ExpansionLimitException` rather than
-  truncating silently (`WalkerTest` pins the cost of each kind of walk).
+  default): days looked at, times produced, with those that BYSETPOS leaves
+  out, and positions of BYSETPOS in each period, paid before the times are
+  built, and each move to the next period, one per interval for HOURLY,
+  MINUTELY and SECONDLY, a search that finds no time included; and returns at
+  most `maxOccurrences` occurrences (10 000). Past either, it stops with an
+  `ExpansionLimitException` rather than truncating silently (`WalkerTest`
+  pins the cost of each kind of walk).
+- 2.2.0 counts more than 2.1.1 for the same work: the times that BYSETPOS
+  leaves out, and twenty steps for each transition of a VTIMEZONE rule,
+  because the zone keeps every one of them. `maxSteps` can therefore refuse a
+  calendar that 2.1.1 accepted. Doing this within 2.x is an exception to
+  Specification 4.11.0 §32.3, made for security.
 
 ## Consequences
 
