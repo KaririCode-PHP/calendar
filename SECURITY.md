@@ -66,8 +66,8 @@ package defends these things:
 
 What remains: the limits count bytes, components and steps, not memory or
 seconds. Within the defaults, one stream can need several hundred megabytes and
-one call can run for up to a minute, and when the memory runs out, PHP ends the
-process without an exception. The README gives values for files of strangers
+one call can run for about half a minute, and when the memory runs out, PHP ends
+the process without an exception. The README gives values for files of strangers
 ([Resource limits](README.md#resource-limits)). Writing has no limits.
 
 Since 2.2.0 `maxSteps` counts more of the work of a rule, so it can refuse a

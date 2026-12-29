@@ -12,16 +12,14 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Reading and expanding a calendar from outside stay within `CalendarLimits`. A recurrence rule, also one of
   a `VTIMEZONE`, could use far more memory or time than its steps counted, and end the process. A period now
-  pays its steps before its times are built. Long folded lines and repeated parameters are read in linear
-  time.
-- **`maxSteps` can refuse a calendar that 2.1.1 accepted** (`CAL_4921`), because two kinds of rules take more
-  steps now. The defaults keep their values. If you lowered `maxSteps`, or expand many of these rules in one
-  call, give `CalendarLimits` a higher value.
-  - A rule with `BYSETPOS` also pays for the times that `BYSETPOS` leaves out, and one step for each of its
-    positions. With the defaults, one call expands about 750 series of "the last workday of the month,
-    48 times" instead of 1 250.
-  - Each transition of a `VTIMEZONE` rule costs twenty steps more. A time zone of Outlook takes 13 800 steps
-    instead of 1 800, so one stream can use 144 of them instead of 1 111.
+  pays its steps before its times are built, and `BYSETPOS` builds only the times that its positions name.
+  Long folded lines and repeated parameters are read in linear time.
+- **`maxSteps` can refuse a calendar that 2.1.1 accepted** (`CAL_4921`), because each transition of a
+  `VTIMEZONE` rule costs twenty steps more. A time zone of Outlook takes 13 800 steps instead of 1 800, so
+  with the defaults one stream can use 144 of them instead of 1 111. A rule with `BYSETPOS` takes one step
+  more for each position that adds no time to a period, such as the fifth Monday in a month with four. The
+  defaults keep their values. If you lowered `maxSteps`, or read files that define many time zones, give
+  `CalendarLimits` a higher value.
 
 ### Changed
 

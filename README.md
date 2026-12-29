@@ -446,7 +446,7 @@ them for the process that reads:
   no exception to catch.
 - **Time.** On PHP 8.4 without JIT, a call that spends all the default steps runs
   for 4 to 30 seconds, depending on the rule and its time zone, and a stream of
-  4 MiB can add about 25 seconds. Lower `maxSteps` and `maxBytes` where a request
+  4 MiB can add about 7 seconds. Lower `maxSteps` and `maxBytes` where a request
   must answer sooner.
 - **Writing.** `IcsWriter` has no limits. It describes each time zone for every
   year between its first and its last use, so check the years of an imported
@@ -685,11 +685,11 @@ rename a type, a public method, a public property, a constant or an enum
 case, and does not change a signature in a way that breaks a caller
 (KaririCode Specification 4.11.0 §32.3). The promise also covers the codes of
 `CalendarCode` and the defaults of `CalendarLimits`, which a release may
-only make stricter in a major version. 2.2.0 makes one exception, for security: a
-rule with `BYSETPOS` and a rule of a `VTIMEZONE` take more steps, so `maxSteps`
-can refuse a calendar that 2.1.1 accepted
-([ADR-002](docs/adr/ADR-002-recurrence-on-the-wall-clock.md)). Message texts are
-not part of the promise; the types of `Core\Recurrence`, the helpers of
+only make stricter in a major version. 2.2.0 makes one exception, for security:
+the rules of a `VTIMEZONE` take more steps, and so does a position of `BYSETPOS`
+that adds no time to a period, so `maxSteps` can refuse a calendar that 2.1.1
+accepted ([ADR-002](docs/adr/ADR-002-recurrence-on-the-wall-clock.md)). Message
+texts are not part of the promise; the types of `Core\Recurrence`, the helpers of
 `Core\Ics` and `Core\SystemClock` are `@internal`.
 
 ## Upgrading from 1.x
