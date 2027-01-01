@@ -39,8 +39,11 @@ final readonly class ContentLine
 
     private const string PARAMETER_VALUE = '/\G(?:"([^"\x00-\x08\x0A-\x1F\x7F]*)"|([^";:,\x00-\x08\x0A-\x1F\x7F]*))/';
 
+    /** The parameters that the package reads; the others are checked and left aside. */
+    private const array READ = ['VALUE' => true, 'TZID' => true, 'RANGE' => true];
+
     /**
-     * @param array<string, list<string>> $parameters
+     * @param array<string, string> $parameters the first value of each that is read
      */
     private function __construct(
         public string $name,
@@ -60,8 +63,10 @@ final readonly class ContentLine
             $parameter = self::name(text: $text, position: $position, line: $line);
             self::expect(text: $text, position: $position, character: '=', line: $line);
 
-            foreach (self::values($text, $position) as $value) {
-                $parameters[$parameter][] = $value;
+            $value = self::values($text, $position);
+
+            if (isset(self::READ[$parameter])) {
+                $parameters[$parameter] ??= $value;
             }
         }
 
@@ -78,7 +83,7 @@ final readonly class ContentLine
     /** The first value of a parameter, or null. */
     public function parameter(string $name): ?string
     {
-        return $this->parameters[$name][0] ?? null;
+        return $this->parameters[$name] ?? null;
     }
 
     private static function name(string $text, int &$position, int $line): string
@@ -92,20 +97,18 @@ final readonly class ContentLine
         return strtoupper($match[0]);
     }
 
-    /**
-     * @return list<string>
-     */
-    private static function values(string $text, int &$position): array
+    /** The first of the values that commas separate; $position ends after the last. */
+    private static function values(string $text, int &$position): string
     {
-        $values = [];
+        $first = null;
 
         while (true) {
             preg_match(self::PARAMETER_VALUE, $text, $match, 0, $position);
             $position += strlen($match[0] ?? '');
-            $values[] = self::caret(($match[1] ?? '') === '' ? $match[2] ?? '' : $match[1]);
+            $first ??= self::caret(($match[1] ?? '') === '' ? $match[2] ?? '' : $match[1]);
 
             if (($text[$position] ?? '') !== ',') {
-                return $values;
+                return $first;
             }
 
             ++$position;

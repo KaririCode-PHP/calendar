@@ -16,20 +16,21 @@ use KaririCode\Calendar\ValueObject\Moment;
 /**
  * Writes an event as RFC 5545 §3.6.1 lays it out: UID and DTSTAMP, the
  * times with VALUE=DATE for dates, TZID for zones with rules and Z for
- * UTC, the rule with UNTIL in UTC when DTSTART has a zone, RDATE and
+ * UTC, the rule with UNTIL in UTC when DTSTART has a zone and as a date
+ * when it is one, RDATE and
  * EXDATE grouped by form and zone, and the text properties escaped.
  * Properties at their default (STATUS absent, TRANSP OPAQUE, SEQUENCE 0,
  * empty text) are left out.
  *
  * Preconditions: none.
  *
- * Thread-safety: stateless.
+ * Thread-safety: immutable.
  *
  * Side effects: none.
  *
  * Example:
  *
- *     $lines = EventWriter::lines($event, $now);
+ *     $lines = (new EventWriter(WrittenZones::of($calendar)))->lines($event, $now);
  *
  * References: ADR-003; RFC 5545 §3.6.1, §3.8.
  *
@@ -37,21 +38,23 @@ use KaririCode\Calendar\ValueObject\Moment;
  */
 final readonly class EventWriter
 {
+    public function __construct(private WrittenZones $zones) {}
+
     /**
      * @return list<string>
      */
-    public static function lines(Event $event, DateTimeImmutable $now): array
+    public function lines(Event $event, DateTimeImmutable $now): array
     {
         return [
             'BEGIN:VEVENT',
             'UID:' . Text::escape($event->uid),
             'DTSTAMP:' . Moment::of($event->stamp ?? $now)->inUtc()->format(),
-            self::time('DTSTART', [$event->start]),
-            ...self::length($event),
-            ...($event->rule === null ? [] : ['RRULE:' . $event->rule->format($event->start->zone)]),
-            ...self::times('RDATE', $event->additions),
-            ...self::times('EXDATE', $event->exclusions),
-            ...($event->recurrenceId === null ? [] : [self::time('RECURRENCE-ID', [$event->recurrenceId])]),
+            $this->time('DTSTART', [$event->start]),
+            ...$this->length($event),
+            ...($event->rule === null ? [] : ['RRULE:' . $event->rule->format($event->start->zone, $event->start->isDate)]),
+            ...$this->times('RDATE', $event->additions),
+            ...$this->times('EXDATE', $event->exclusions),
+            ...($event->recurrenceId === null ? [] : [$this->time('RECURRENCE-ID', [$event->recurrenceId])]),
             ...self::text('SUMMARY', $event->summary),
             ...self::text('DESCRIPTION', $event->description),
             ...self::text('LOCATION', $event->location),
@@ -65,10 +68,10 @@ final readonly class EventWriter
     /**
      * @return list<string>
      */
-    private static function length(Event $event): array
+    private function length(Event $event): array
     {
         if ($event->end !== null) {
-            return [self::time('DTEND', [$event->end])];
+            return [$this->time('DTEND', [$event->end])];
         }
 
         return $event->duration === null ? [] : ['DURATION:' . $event->duration->format()];
@@ -81,33 +84,33 @@ final readonly class EventWriter
      *
      * @return list<string>
      */
-    private static function times(string $name, array $moments): array
+    private function times(string $name, array $moments): array
     {
         $groups = [];
 
         foreach ($moments as $moment) {
-            $groups[self::form($moment)][] = $moment;
+            $groups[$this->form($moment)][] = $moment;
         }
 
-        return array_values(array_map(static fn(array $group): string => self::time($name, $group), $groups));
+        return array_values(array_map(fn(array $group): string => $this->time($name, $group), $groups));
     }
 
     /**
      * @param non-empty-list<Moment> $moments of one form and zone
      */
-    private static function time(string $name, array $moments): string
+    private function time(string $name, array $moments): string
     {
         $values = implode(',', array_map(static fn(Moment $moment): string => $moment->format(), $moments));
 
-        return $name . self::form($moments[0]) . ':' . $values;
+        return $name . $this->form($moments[0]) . ':' . $values;
     }
 
     /** The parameters of a time: VALUE=DATE, TZID, or none for floating and UTC. */
-    private static function form(Moment $moment): string
+    private function form(Moment $moment): string
     {
         return match (true) {
             $moment->isDate => ';VALUE=DATE',
-            $moment->zone->hasRules() => ';TZID=' . Text::parameter($moment->zone->id),
+            $moment->zone->hasRules() => ';TZID=' . Text::parameter($this->zones->name($moment->zone)),
             default => '',
         };
     }

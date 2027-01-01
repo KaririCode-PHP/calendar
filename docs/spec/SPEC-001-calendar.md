@@ -39,7 +39,7 @@ The `@api` types — the promise of §32.3 of the Specification — are:
 | `Exception` | `CalendarCode`, `CalendarException`, the interfaces `StreamRejectedException` and `InvalidValueException`, and the 21 final exceptions of §9 |
 | `Provider` | `CalendarServiceProvider` |
 
-The 24 types of `Core\Recurrence`, `Core\Ics` other than the reader and the
+The 26 types of `Core\Recurrence`, `Core\Ics` other than the reader and the
 writer, and `Core\SystemClock` are `@internal`. Every class is final and,
 except the exceptions, `Core\Recurrence\Budget` and `Core\Ics\Zones`,
 readonly (`SpecConformanceTest`).
@@ -134,7 +134,8 @@ readonly (`SpecConformanceTest`).
 
 1. A TZID that names an IANA zone, in any case, MUST be read on the
    database of ext-date; any other TZID on the VTIMEZONE that defines it; a
-   TZID neither known nor defined MUST be refused (`IcsReaderTest`,
+   TZID neither known nor defined MUST be refused, and so MUST one that an
+   event names and the stream defines in two different ways (`IcsReaderTest`,
    `TimeZoneTest`).
 2. A VTIMEZONE becomes the transitions of its observances: DTSTART, the
    instances of RRULE and RDATE, each a local time on TZOFFSETFROM, put
@@ -149,9 +150,12 @@ readonly (`SpecConformanceTest`).
 
 1. The writer MUST emit VERSION:2.0, PRODID and CALSCALE:GREGORIAN, a
    VTIMEZONE for every zone with rules the events use, and each event with
-   UID and DTSTAMP (`IcsWriterTest`).
-2. A time MUST carry VALUE=DATE, a TZID or Z; UNTIL is written in UTC when
-   DTSTART has a zone; RDATE and EXDATE are grouped by form and zone
+   UID and DTSTAMP. Two zones with one id MUST get a TZID each. A zone that
+   PHP does not know MUST be described for every year it knows when a rule
+   without UNTIL uses it, and a zone else for the years of its use and ten
+   more (`IcsWriterTest`).
+2. A time MUST carry VALUE=DATE, a TZID or Z; UNTIL is written as a date when
+   DTSTART is one, and in UTC when DTSTART has a zone; RDATE and EXDATE are grouped by form and zone
    (`IcsWriterTest`).
 3. Text MUST be escaped, parameters with `;`, `:` or `,` quoted, lines
    folded at 75 octets without splitting a UTF-8 character, and ended in
@@ -161,6 +165,9 @@ readonly (`SpecConformanceTest`).
    `TimeZoneTest`).
 4. What the writer emits, the reader MUST read back to the same
    occurrences, within the limits of §10 (`IcsWriterTest`).
+5. With `CalendarLimits` the writer MUST stop past `maxBytes` and
+   `maxLineBytes`, with 4901 and 4904; without them it has no limit
+   (`IcsWriterTest`).
 
 ## 8. Availability
 
@@ -204,13 +211,10 @@ refusal the reader turns into another is its previous exception.
 - RSCALE and SKIP (RFC 7529) are not read; the calendar is Gregorian.
 - Leap seconds are not expanded (BYSECOND=60 is refused).
 - Properties the model has no place for do not survive a read and a write.
-- A VTIMEZONE observance without COUNT is followed to 2199; the writer
-  describes a zone for ten years past its last use, and the last offset holds
-  after it for a zone that only the stream defines.
-- One TZID has one definition: the reader takes the last one of a stream, and
-  the writer the first one of a calendar.
-- The writer has no limits: a text longer than `maxLineBytes` is written, and a
-  reader with that limit refuses it.
+- A VTIMEZONE observance without COUNT is followed to 2199, and the last offset
+  holds after it for a zone that only the stream defines.
+- The writer has no limits unless it is given some: a text longer than
+  `maxLineBytes` is written then, and a reader with that limit refuses it.
 - `CalendarLimits` counts bytes, components and steps, not memory or seconds.
 
 ## 11. Conformance

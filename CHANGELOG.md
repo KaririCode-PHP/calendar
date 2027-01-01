@@ -6,6 +6,34 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `IcsWriter` takes `CalendarLimits` as a second argument and stops at `maxBytes` and `maxLineBytes`.
+- `TimeZone::isDefined()`, and `$startIsDate` on `RecurrenceRule::format()`.
+
+### Fixed
+
+- The writer gives the second of two time zones with one id a TZID of its own. Events of two files that define one
+  name in two ways moved to another time.
+- The writer describes a zone that only a file defines for every year it knows when an event on it has no end. Such
+  an event could be an hour off after ten years. The year of an UNTIL counts as a year in which a zone is used.
+- The UNTIL of an all-day event is written as a date. A time west of UTC gave one more day after a write and a read.
+
+### Performance
+
+- The reader takes the lines one by one and keeps only what the package reads: an ordinary export takes about five
+  times its size in memory instead of twenty.
+- HOURLY, MINUTELY and SECONDLY rules walk two to ten times faster for the same steps.
+
+### Breaking changes
+
+- `CalendarLimits` has lower defaults: `maxBytes` 1 MiB instead of 4 MiB, and `maxSteps` 500,000 instead of
+  2,000,000. A stream of a stranger then fits in PHP's default `memory_limit` of 128 MB. Raise them for larger
+  calendars that you trust.
+- A stream that defines a TZID in two different ways is refused with `CAL_4910`
+  (`InvalidPropertyValueException::timeZoneDefinedTwice()`) when an event names it. The last definition counted
+  until now, and the events of the other one moved to another time.
+
 ## [2.2.0] - 2026-12-28
 
 ### Security

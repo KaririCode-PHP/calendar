@@ -37,6 +37,18 @@ readers that know no database.
   the last: STANDARD and DAYLIGHT observances with DTSTART and RDATE, or
   one STANDARD observance when the zone does not change in those years.
 
+## Amendment — one TZID, one zone (3.0.0, 2027-01-01)
+
+- A stream that defines a TZID in two different ways is refused (CAL_4910) when an
+  event names it. Until 2.2.0 the last definition counted, and the events that meant
+  the other one were at another time. The same definition may be repeated, and one of
+  an IANA name is not read at all.
+- The writer gives the second of two zones with one id a name of its own, such as
+  `Customized Time Zone (2)`. Until 2.2.0 it wrote the first, and the events of the
+  second moved.
+- A zone that only a stream defines is written with every transition it knows when a
+  rule without UNTIL uses it. The year of an UNTIL counts as a year of use.
+
 ## Consequences
 
 - An Outlook invitation is read on its own definition, with no table of

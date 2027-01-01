@@ -54,6 +54,7 @@ final class SpecConformanceTest extends TestCase
         'Core/Ics/LineReader.php',
         'Core/Ics/Text.php',
         'Core/Ics/Values.php',
+        'Core/Ics/WrittenZones.php',
         'Core/Ics/ZoneReader.php',
         'Core/Ics/ZoneWriter.php',
         'Core/Ics/Zones.php',
@@ -68,6 +69,7 @@ final class SpecConformanceTest extends TestCase
         'Core/Recurrence/Plan.php',
         'Core/Recurrence/RecurrenceSet.php',
         'Core/Recurrence/Stepper.php',
+        'Core/Recurrence/TimeWalk.php',
         'Core/Recurrence/Walker.php',
         'Core/SystemClock.php',
     ];
@@ -122,7 +124,7 @@ final class SpecConformanceTest extends TestCase
         }
 
         self::assertSame([], $found);
-        self::assertCount(71, self::types(), 'src/ holds the 71 types of SPEC-001 §2');
+        self::assertCount(73, self::types(), 'src/ holds the 73 types of SPEC-001 §2');
     }
 
     #[Test]

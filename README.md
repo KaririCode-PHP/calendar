@@ -424,33 +424,34 @@ foreach ((new Availability())->conflicts([$booking('Design review', '09:00', '10
 ## Resource limits
 
 `CalendarLimits` bounds what one stream and one expansion may cost. The
-defaults hold a busy calendar of several years.
+defaults hold some 1,700 events of an ordinary export, and fit in PHP's default
+`memory_limit` of 128M. Raise them for a calendar that you trust.
 
 | Limit | Default | Bounds |
 |---|---|---|
-| `maxBytes` | 4 MiB | the size of a stream |
+| `maxBytes` | 1 MiB | the size of a stream |
 | `maxLineBytes` | 256 KiB | an unfolded content line |
 | `maxComponents` | 20 000 | the components of a stream |
 | `maxDepth` | 8 | the nesting of components |
 | `maxOccurrences` | 10 000 | the occurrences of one expansion; the slots and conflicts of one call |
-| `maxSteps` | 2 000 000 | the steps the rules of one expansion may walk, and those of the time zones of one stream |
+| `maxSteps` | 500 000 | the steps the rules of one expansion may walk, and those of the time zones of one stream |
 
 The limits count bytes, components and steps, not memory or seconds. Choose
 them for the process that reads:
 
-- **Memory.** An ordinary export takes about 20 times its size while it is
-  read, and a stream can need up to 170 times its size. Within the default
-  `maxSteps`, the rules can add up to 50 MB. With PHP's default `memory_limit` of
-  128M, read files of strangers with a `maxBytes` of 256 KiB, which leaves room
-  for your application. When the memory runs out, PHP ends the process: there is
-  no exception to catch.
+- **Memory.** An ordinary export takes about five times its size while it is
+  read, and a stream can need up to 50 times its size. Within the default
+  `maxSteps`, the rules can add up to 10 MB. When the memory runs out, PHP ends
+  the process: there is no exception to catch.
 - **Time.** On PHP 8.4 without JIT, a call that spends all the default steps runs
-  for 4 to 30 seconds, depending on the rule and its time zone, and a stream of
-  4 MiB can add about 7 seconds. Lower `maxSteps` and `maxBytes` where a request
-  must answer sooner.
-- **Writing.** `IcsWriter` has no limits. It describes each time zone for every
-  year between its first and its last use, so check the years of an imported
-  calendar before you write it again.
+  for one to four seconds, depending on the rule and its time zone, and a stream
+  of 1 MiB can add about one second. Lower `maxSteps` and `maxBytes` where a
+  request must answer sooner.
+- **Writing.** `IcsWriter` has no limits unless you give it some:
+  `new IcsWriter($clock, $limits)` stops at `maxBytes` and `maxLineBytes` with the
+  same exceptions as the reader. It describes each time zone for every year
+  between its first and its last use, so the years of an imported calendar decide
+  how long the text is.
 
 ```php
 use KaririCode\Calendar\Configuration\CalendarLimits;
@@ -505,9 +506,9 @@ final class BookingTable implements EventSource
 
 ## Service provider
 
-`CalendarServiceProvider` registers the reader, the writer, the expander
-and the availability, under the same limits, in a kariricode/contract
-container.
+`CalendarServiceProvider` registers the reader, the expander
+and the availability under the same limits, and the writer without any, in a
+kariricode/contract container.
 
 ```php
 use KaririCode\Calendar\Configuration\CalendarLimits;
@@ -558,15 +559,13 @@ declared one.
   check again inside the transaction that saves the booking
   ([ADR-004](docs/adr/ADR-004-free-busy-slots-and-conflicts.md)).
 - Properties the model has no place for do not survive a read and a write.
-- A VTIMEZONE rule without COUNT is followed to 2199; the writer describes
-  a zone for ten years past its last use. PHP reads an IANA zone from its own
-  database, so this matters for a zone that only the file defines: an event
-  without end can be an hour off after those ten years when the written file is
-  read again.
-- One TZID has one definition. A stream that defines it twice is read with the
-  last one, and the writer keeps the first: when you put together events of two
-  files that define one TZID in two ways, write them to separate files, or the
-  events of the second move to another time.
+- A VTIMEZONE rule without COUNT is followed to 2199. The writer describes an IANA
+  zone for ten years past its last use, because PHP and most programs read it from
+  their own database; a zone that only a file defines is described for every year
+  it knows when an event on it has no end.
+- One TZID has one definition. A stream that defines it in two different ways is
+  refused. When you put together events of two files that do, the writer gives the
+  second zone a name of its own, such as `Customized Time Zone (2)`.
 
 [SPEC-001 §10](docs/spec/SPEC-001-calendar.md#10-known-limits) lists what the
 model leaves out.
@@ -633,7 +632,7 @@ of a value that breaks a rule
 | CAL_4907 | `NestingTooDeep` | `NestingTooDeepException` (Protocol) | `beyond` | deeper than `maxDepth` |
 | CAL_4908 | `MissingProperty` | `MissingPropertyException` (Protocol) | `in`, `noObservance` | a required property absent: VERSION, UID, DTSTART, TZID… |
 | CAL_4909 | `DuplicateProperty` | `DuplicatePropertyException` (Protocol) | `in` | a property that may appear once appears twice |
-| CAL_4910 | `InvalidPropertyValue` | `InvalidPropertyValueException` (Protocol) | `notInteger`, `notUtcOffset`, `notDuration`, `notOneMoment`, `notMomentType`, `notMomentText`, `typeMismatch`, `unknownStatus`, `unknownTransparency` | a value that does not parse |
+| CAL_4910 | `InvalidPropertyValue` | `InvalidPropertyValueException` (Protocol) | `notInteger`, `notUtcOffset`, `notDuration`, `notOneMoment`, `notMomentType`, `notMomentText`, `typeMismatch`, `timeZoneDefinedTwice`, `unknownStatus`, `unknownTransparency` | a value that does not parse, or a TZID that the stream defines in two ways |
 | CAL_4911 | `UnsupportedVersion` | `UnsupportedVersionException` (Protocol) | `notRfc5545` | VERSION other than 2.0 |
 | CAL_4912 | `UnsupportedFeature` | `UnsupportedFeatureException` (Protocol) | `periodValues`, `calendarScale`, `exrule`, `rangedRecurrenceId` | EXRULE, RDATE of type PERIOD, RANGE, another CALSCALE |
 | CAL_4913 | `NotACalendar` | `NotACalendarException` (Protocol) | `noContentLine`, `contentAfterEnd`, `otherRoot` | not exactly one VCALENDAR |
@@ -680,7 +679,7 @@ requirements the package touches, with the tests behind them:
 
 ## Compatibility
 
-The types marked `@api` are covered: within 2.x, a release does not remove or
+The types marked `@api` are covered: within a major version, a release does not remove or
 rename a type, a public method, a public property, a constant or an enum
 case, and does not change a signature in a way that breaks a caller
 (KaririCode Specification 4.11.0 §32.3). The promise also covers the codes of

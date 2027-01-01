@@ -30,6 +30,7 @@ use KaririCode\Calendar\Exception\MalformedLineException;
 use KaririCode\Calendar\Exception\MissingPropertyException;
 use KaririCode\Calendar\Exception\NestingTooDeepException;
 use KaririCode\Calendar\Exception\NotACalendarException;
+use KaririCode\Calendar\Exception\StreamRejectedException;
 use KaririCode\Calendar\Exception\StreamTooLargeException;
 use KaririCode\Calendar\Exception\TooManyComponentsException;
 use KaririCode\Calendar\Exception\UnbalancedComponentException;
@@ -38,6 +39,7 @@ use KaririCode\Calendar\Exception\UnsupportedFeatureException;
 use KaririCode\Calendar\Exception\UnsupportedVersionException;
 use KaririCode\Calendar\Tests\Support\Ics;
 use KaririCode\Calendar\ValueObject\Calendar;
+use KaririCode\Calendar\ValueObject\Event;
 use KaririCode\Calendar\ValueObject\Occurrence;
 use KaririCode\Calendar\ValueObject\TimeZone;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -64,7 +66,8 @@ final class IcsReaderTest extends TestCase
     {
         $reader = new LineReader(new CalendarLimits(maxLineBytes: 6));
 
-        self::assertSame([[2, 'aéxyz'], [6, 'b']], $reader->lines("\u{FEFF}\r\naé\n x\r\tyz\n\nb"));
+        self::assertSame([2 => 'aéxyz', 6 => 'b'], iterator_to_array($reader->lines("\u{FEFF}\r\naé\n x\r\tyz\n\nb")));
+        self::assertSame([1 => 'a', 2 => 'b'], iterator_to_array($reader->lines("a\rb\r\n")));
     }
 
     #[Test]
@@ -74,7 +77,7 @@ final class IcsReaderTest extends TestCase
 
         $this->expectException(MalformedLineException::class);
         $this->expectExceptionMessage('[CAL_4903] Content line 3 is malformed: the stream starts with a folded line.');
-        $reader->lines("\r\n\n\tfirst");
+        $reader->lines("\r\n\n\tfirst")->current();
     }
 
     #[Test]
@@ -84,7 +87,7 @@ final class IcsReaderTest extends TestCase
 
         $this->expectException(LineTooLongException::class);
         $this->expectExceptionMessage('[CAL_4904] Content line 2 is longer than 3 bytes once unfolded.');
-        $reader->lines("\nabc\r\n d");
+        $reader->lines("\nabc\r\n d")->current();
     }
 
     #[Test]
@@ -194,12 +197,12 @@ final class IcsReaderTest extends TestCase
         self::assertSame(EventStatus::Tentative, $event->status);
         self::assertCount(1, (new IcsReader())->read(Ics::calendar(Ics::event('DTSTART;VALUE=DATE:20261221', 'RDATE;VALUE=DATE:20261230')))->events[0]->additions);
 
-        $line = ContentLine::parse('X;A=a^\'b^\'^n^^,"c:d";B="";A=e:value:with:colons', 7);
-        self::assertSame(['a"b"' . "\n" . '^', 'c:d', 'e'], $line->parameters['A']);
-        self::assertSame([''], $line->parameters['B']);
+        $line = ContentLine::parse('X;TZID=a^\'b^\'^n^^,"c:d";RANGE="";tzid=e;CN=f:value:with:colons', 7);
+        self::assertSame(['TZID' => 'a"b"' . "\n" . '^', 'RANGE' => ''], $line->parameters, 'the first value of each parameter that the package reads');
         self::assertSame('value:with:colons', $line->value);
-        self::assertSame('a"b"' . "\n^", $line->parameter('A'));
-        self::assertNull($line->parameter('C'));
+        self::assertSame('a"b"' . "\n^", $line->parameter('TZID'));
+        self::assertNull($line->parameter('CN'));
+        self::assertSame('c:d', ContentLine::parse('X;VALUE="c:d",e:', 1)->parameter('VALUE'));
         self::assertSame(7, $line->line);
     }
 
@@ -403,10 +406,39 @@ final class IcsReaderTest extends TestCase
         yield 'a second a period, 600 000 of them' => ['FREQ=SECONDLY;COUNT=600000'];
     }
 
+    /** A stream is mostly lines of no use here: attendees, alarms and what each program adds. They are checked, and not held. */
     #[Test]
-    public function aRepeatedParameterKeepsItsValuesInOrder(): void
+    public function whatThePackageDoesNotReadIsCheckedAndNotHeld(): void
     {
-        self::assertSame(['MEMBER' => ['a', 'b', 'c;d'], 'CN' => ['e']], ContentLine::parse('ATTENDEE;MEMBER=a,b;CN=e;member="c;d":mailto:f@example.com', 1)->parameters);
+        $parser = new ComponentParser(new CalendarLimits());
+        $read = static fn(string ...$lines): Component => $parser->parse((new LineReader(new CalendarLimits()))->lines(Ics::calendar(...$lines)));
+        $root = $read(...['X-WR-CALNAME:Team', 'BEGIN:VEVENT', 'UID:1', 'ATTENDEE;CN=Ana:mailto:ana@example.com', 'BEGIN:VALARM', 'TRIGGER:-PT5M', 'END:VALARM', 'END:VEVENT', 'BEGIN:VTODO', 'UID:2', 'END:VTODO']);
+
+        self::assertSame(['VERSION', 'PRODID'], array_column($root->properties, 'name'));
+        self::assertSame(['VEVENT'], array_column($root->components, 'name'));
+        self::assertSame(['UID'], array_column($root->components[0]->properties, 'name'));
+        self::assertSame([], $root->components[0]->components);
+
+        foreach (['X-BROKEN' => 'a line without a colon', "X:\x01" => 'a control character', 'BEGIN:VALARM' => 'a component without an end'] as $line => $fault) {
+            try {
+                $read(...['BEGIN:VEVENT', 'UID:1', $line, 'END:VEVENT']);
+                self::fail($fault . ' is refused');
+            } catch (StreamRejectedException $refused) {
+                self::assertContains($refused->getCode(), [4903, 4905], $fault);
+            }
+        }
+    }
+
+    /** A line is joined in place: with a copy for each fold this one would take minutes. */
+    #[Test]
+    public function aLineOfManyFoldsIsJoinedInOnePass(): void
+    {
+        $line = 'DESCRIPTION:' . str_repeat("\n x", 200_000);
+        $start = hrtime(true);
+        $event = (new IcsReader())->read(Ics::calendar('BEGIN:VEVENT', 'UID:1', 'DTSTART:20261221T090000Z', $line, 'END:VEVENT'))->events[0];
+
+        self::assertSame(200_000, strlen($event->description));
+        self::assertLessThan(5, (hrtime(true) - $start) / 1e9);
     }
 
     #[Test]
@@ -514,5 +546,22 @@ final class IcsReaderTest extends TestCase
     private static function read(string $fixture): Calendar
     {
         return (new IcsReader())->read((string) file_get_contents(self::FIXTURES . $fixture));
+    }
+
+    /** Of two definitions that differ one is wrong, and nobody knows which. */
+    #[Test]
+    #[Group('fail-closed')]
+    public function aTimeZoneDefinedInTwoWaysIsRefused(): void
+    {
+        $zone = static fn(string $offset, string $id = 'Customized Time Zone'): string => Ics::lines(...['BEGIN:VTIMEZONE', 'TZID:' . $id, 'BEGIN:STANDARD', 'DTSTART:19700101T000000', 'TZOFFSETFROM:' . $offset, 'TZOFFSETTO:' . $offset, 'END:STANDARD', 'END:VTIMEZONE']);
+        $read = static fn(string $id, string ...$zones): Event => (new IcsReader())->read(Ics::calendar(...[...$zones, Ics::event("DTSTART;TZID={$id}:20261221T090000")]))->events[0];
+
+        self::assertSame('2026-12-21T09:00:00+02:00', $read('Customized Time Zone', $zone('+0200'), $zone('+0200'))->start->dateTime()->format('c'), 'some programs repeat it for each event');
+        self::assertSame('-03:00', $read('America/Sao_Paulo', $zone('+0200', 'America/Sao_Paulo'), $zone('+0100', 'America/Sao_Paulo'))->start->dateTime()->format('P'), 'an IANA name is read on the database');
+        self::assertSame('+00:00', $read('UTC', $zone('+0200'), $zone('+0100'))->start->dateTime()->format('P'), 'no event names it');
+
+        $this->expectExceptionObject(InvalidPropertyValueException::timeZoneDefinedTwice());
+
+        $read('Customized Time Zone', $zone('+0200'), $zone('+0100'));
     }
 }

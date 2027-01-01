@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace KaririCode\Calendar\Core\Ics;
 
-use KaririCode\Calendar\Core\Recurrence\Civil;
+use Generator;
+use KaririCode\Calendar\Configuration\CalendarLimits;
 use KaririCode\Calendar\Core\SystemClock;
+use KaririCode\Calendar\Exception\LineTooLongException;
+use KaririCode\Calendar\Exception\StreamTooLargeException;
 use KaririCode\Calendar\ValueObject\Calendar;
-use KaririCode\Calendar\ValueObject\Event;
-use KaririCode\Calendar\ValueObject\Moment;
-use KaririCode\Calendar\ValueObject\TimeZone;
 use Psr\Clock\ClockInterface;
 
 // ── Core: IcsWriter ──────────────────────────────────────────────────
@@ -19,11 +19,13 @@ use Psr\Clock\ClockInterface;
 /**
  * Writes one iCalendar object (RFC 5545): VERSION:2.0, the PRODID of the
  * calendar and CALSCALE:GREGORIAN; a VTIMEZONE for each zone with rules
- * the events use, which RFC 5545 requires for every TZID; and the events.
+ * the events use, which RFC 5545 requires for every TZID, each with a TZID
+ * of its own when two have the same id; and the events.
  * Lines end in CRLF and fold at 75 octets. DTSTAMP is the event's stamp,
  * or the time of writing by the clock given (the system's in UTC when
  * none). What the writer emits the reader reads back to an equal
- * calendar.
+ * calendar. With limits it stops at maxBytes and maxLineBytes, as a reader
+ * with the same limits would refuse the text.
  *
  * Preconditions: none.
  *
@@ -59,56 +61,61 @@ use Psr\Clock\ClockInterface;
  */
 final readonly class IcsWriter
 {
-    public function __construct(private ClockInterface $clock = new SystemClock()) {}
+    /** @param CalendarLimits|null $limits stops the text at maxBytes and maxLineBytes; null for no limit */
+    public function __construct(
+        private ClockInterface $clock = new SystemClock(),
+        private ?CalendarLimits $limits = null,
+    ) {}
 
     public function write(Calendar $calendar): string
     {
-        $now = $this->clock->now();
-        $zones = array_map(static fn(array $use): array => ZoneWriter::lines(zone: $use[0], firstYear: $use[1], lastYear: $use[2]), self::zones($calendar));
-        $events = array_map(static fn(Event $event): array => EventWriter::lines($event, $now), $calendar->events);
-        $lines = [
-            'BEGIN:VCALENDAR',
-            'VERSION:2.0',
-            'PRODID:' . Text::escape($calendar->productId),
-            'CALSCALE:GREGORIAN',
-            ...array_merge(...array_values($zones)),
-            ...array_merge(...$events),
-            'END:VCALENDAR',
-        ];
+        $text = '';
+        $number = 1; // of the physical line, as the reader counts
 
-        return implode('', array_map(static fn(string $line): string => Text::fold($line) . "\r\n", $lines));
-    }
-
-    /**
-     * Each zone with rules the events name, with the first and the last
-     * year it is used in.
-     *
-     * @return array<string, array{TimeZone, int, int}>
-     */
-    private static function zones(Calendar $calendar): array
-    {
-        $zones = [];
-
-        foreach ($calendar->events as $event) {
-            foreach (self::moments($event) as $moment) {
-                if (!$moment->zone->hasRules()) {
-                    continue;
-                }
-
-                $year = Civil::date($moment->day())[0];
-                $known = $zones[$moment->zone->id] ?? [$moment->zone, $year, $year];
-                $zones[$moment->zone->id] = [$known[0], min($known[1], $year), max($known[2], $year)];
-            }
+        foreach ($this->lines($calendar) as $line) {
+            $folded = Text::fold($line) . "\r\n";
+            $text .= $folded;
+            $this->check(line: $line, number: $number, bytes: strlen($text));
+            $number += substr_count($folded, "\n");
         }
 
-        return $zones;
+        return $text;
     }
 
     /**
-     * @return array<Moment>
+     * The content lines, before they are folded.
+     *
+     * @return Generator<int, string, mixed, void>
      */
-    private static function moments(Event $event): array
+    private function lines(Calendar $calendar): Generator
     {
-        return array_filter([$event->start, $event->end, $event->recurrenceId, ...$event->additions, ...$event->exclusions]);
+        $now = $this->clock->now();
+        $zones = WrittenZones::of($calendar);
+        yield from ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:' . Text::escape($calendar->productId), 'CALSCALE:GREGORIAN'];
+
+        foreach ($zones->all() as [$tzid, $zone, $first, $last]) {
+            yield from ZoneWriter::lines(tzid: $tzid, zone: $zone, firstYear: $first, lastYear: $last);
+        }
+
+        foreach ($calendar->events as $event) {
+            yield from (new EventWriter($zones))->lines($event, $now);
+        }
+
+        yield 'END:VCALENDAR';
+    }
+
+    private function check(string $line, int $number, int $bytes): void
+    {
+        if ($this->limits === null) {
+            return;
+        }
+
+        if (strlen($line) > $this->limits->maxLineBytes) {
+            throw LineTooLongException::beyond($number, $this->limits->maxLineBytes);
+        }
+
+        if ($bytes > $this->limits->maxBytes) {
+            throw StreamTooLargeException::beyond($this->limits->maxBytes);
+        }
     }
 }

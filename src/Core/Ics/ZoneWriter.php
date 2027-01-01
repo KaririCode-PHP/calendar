@@ -40,16 +40,19 @@ final readonly class ZoneWriter
 {
     private const int YEARS_AFTER = 10;
 
+    /** The dates of one RDATE line: 16 KB, so no reader has to take a zone of thousands in one line. */
+    private const int DATES = 1000;
+
     /**
      * @return list<string>
      */
-    public static function lines(TimeZone $zone, int $firstYear, int $lastYear): array
+    public static function lines(string $tzid, TimeZone $zone, int $firstYear, int $lastYear): array
     {
         $from = Civil::days(year: $firstYear, month: 1, day: 1) * Civil::DAY;
         $transitions = $zone->transitions($from, Civil::days(year: min(9999, $lastYear + self::YEARS_AFTER) + 1, month: 1, day: 1) * Civil::DAY);
         $observances = $transitions === [] ? [self::fixed($zone, $from)] : self::observances($transitions);
 
-        return ['BEGIN:VTIMEZONE', 'TZID:' . Text::escape($zone->id), ...array_merge(...$observances), 'END:VTIMEZONE'];
+        return ['BEGIN:VTIMEZONE', 'TZID:' . Text::escape($tzid), ...array_merge(...$observances), 'END:VTIMEZONE'];
     }
 
     /**
@@ -79,11 +82,10 @@ final readonly class ZoneWriter
 
         foreach ($groups as $key => $starts) {
             [$kind, $before, $after] = explode(' ', $key);
-            $rest = array_slice($starts, 1);
             $blocks[] = [
                 'BEGIN:' . $kind,
                 'DTSTART:' . $starts[0],
-                ...($rest === [] ? [] : ['RDATE:' . implode(',', $rest)]),
+                ...array_map(static fn(array $dates): string => 'RDATE:' . implode(',', $dates), array_chunk(array_slice($starts, 1), self::DATES)),
                 'TZOFFSETFROM:' . self::offset((int) $before),
                 'TZOFFSETTO:' . self::offset((int) $after),
                 'END:' . $kind,

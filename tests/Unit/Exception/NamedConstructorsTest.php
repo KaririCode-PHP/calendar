@@ -250,6 +250,13 @@ final class NamedConstructorsTest extends TestCase
                 ['property' => 'property-typeMismatch'],
                 false,
             ],
+            'InvalidPropertyValueException::timeZoneDefinedTwice' => [
+                static fn(): CalendarException => InvalidPropertyValueException::timeZoneDefinedTwice(),
+                CalendarCode::InvalidPropertyValue,
+                '[CAL_4910] The value of "TZID" is not valid: two VTIMEZONE components define the same one in two different ways.',
+                ['property' => 'TZID'],
+                false,
+            ],
             'InvalidPropertyValueException::unknownStatus' => [
                 static fn(): CalendarException => InvalidPropertyValueException::unknownStatus(),
                 CalendarCode::InvalidPropertyValue,

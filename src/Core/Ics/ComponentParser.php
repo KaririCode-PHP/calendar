@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Calendar\Core\Ics;
 
+use Generator;
 use KaririCode\Calendar\Configuration\CalendarLimits;
 use KaririCode\Calendar\Exception\MalformedLineException;
 use KaririCode\Calendar\Exception\NestingTooDeepException;
@@ -40,21 +41,30 @@ use KaririCode\Calendar\Exception\UnbalancedComponentException;
  */
 final readonly class ComponentParser
 {
+    /** The components that the package reads, and their properties. The others are checked and left aside. */
+    private const array READ = [
+        'VCALENDAR' => ['VERSION' => true, 'PRODID' => true, 'CALSCALE' => true],
+        'VEVENT' => [
+            'UID' => true, 'DTSTART' => true, 'DTEND' => true, 'DURATION' => true, 'DTSTAMP' => true, 'SUMMARY' => true, 'DESCRIPTION' => true, 'LOCATION' => true,
+            'STATUS' => true, 'TRANSP' => true, 'SEQUENCE' => true, 'RRULE' => true, 'RDATE' => true, 'EXDATE' => true, 'EXRULE' => true, 'RECURRENCE-ID' => true,
+        ],
+        'VTIMEZONE' => ['TZID' => true],
+        'STANDARD' => ['DTSTART' => true, 'RDATE' => true, 'RRULE' => true, 'TZOFFSETFROM' => true, 'TZOFFSETTO' => true],
+        'DAYLIGHT' => ['DTSTART' => true, 'RDATE' => true, 'RRULE' => true, 'TZOFFSETFROM' => true, 'TZOFFSETTO' => true],
+    ];
+
     public function __construct(private CalendarLimits $limits) {}
 
     /**
-     * @param list<array{int, string}> $lines
+     * @param Generator<int, string, mixed, void> $lines
      */
-    public function parse(array $lines): Component
+    public function parse(Generator $lines): Component
     {
-        if ($lines === []) {
-            throw NotACalendarException::noContentLine();
-        }
+        $begin = self::line($lines) ?? throw NotACalendarException::noContentLine();
+        $count = 0;
+        $root = $this->component(begin: $begin, lines: $lines, depth: 1, count: $count);
 
-        [$index, $count] = [0, 0];
-        $root = $this->component(lines: $lines, index: $index, depth: 1, count: $count);
-
-        if ($index < count($lines)) {
+        if ($lines->current() !== null) {
             throw NotACalendarException::contentAfterEnd();
         }
 
@@ -62,53 +72,65 @@ final readonly class ComponentParser
     }
 
     /**
-     * The component the BEGIN at $index opens; $index ends after its END.
+     * The component that $begin opens; $lines stands after its END then.
      *
-     * @param list<array{int, string}> $lines
+     * @param Generator<int, string, mixed, void> $lines
      */
-    private function component(array $lines, int &$index, int $depth, int &$count): Component
+    private function component(ContentLine $begin, Generator $lines, int $depth, int &$count): Component
     {
-        $begin = $this->open(text: $lines[$index], depth: $depth, count: ++$count);
+        $this->check(begin: $begin, depth: $depth, count: ++$count);
         $name = strtoupper($begin->value);
+        $read = self::READ[$name] ?? [];
         [$properties, $components] = [[], []];
-        ++$index;
 
-        while ($index < count($lines)) {
-            $line = ContentLine::parse($lines[$index][1], $lines[$index][0]);
-
+        while (($line = self::line($lines)) !== null) {
             if ($line->name === 'BEGIN') {
-                $components[] = $this->component(lines: $lines, index: $index, depth: $depth + 1, count: $count);
+                $component = $this->component(begin: $line, lines: $lines, depth: $depth + 1, count: $count);
 
-                continue;
-            }
-
-            ++$index;
-
-            if ($line->name === 'END') {
+                if (isset(self::READ[$component->name])) {
+                    $components[] = $component;
+                }
+            } elseif ($line->name === 'END') {
                 return strtoupper($line->value) === $name
                     ? new Component(name: $name, properties: $properties, components: $components, line: $begin->line)
                     : throw UnbalancedComponentException::wrongEnd($line->line, $name);
+            } elseif (isset($read[$line->name])) {
+                $properties[] = $line;
             }
-
-            $properties[] = $line;
         }
 
         throw UnbalancedComponentException::notClosed($begin->line, $name);
     }
 
     /**
-     * @param array{int, string} $text
+     * The next line, null at the end of the stream.
+     *
+     * @param Generator<int, string, mixed, void> $lines
+     *
+     * @phpstan-impure
      */
-    private function open(array $text, int $depth, int $count): ContentLine
+    private static function line(Generator $lines): ?ContentLine
     {
-        $line = ContentLine::parse($text[1], $text[0]);
+        $text = $lines->current();
 
-        if ($line->name !== 'BEGIN') {
-            throw UnbalancedComponentException::outsideComponent($line->line, $line->name);
+        if ($text === null) {
+            return null;
         }
 
-        if (preg_match('/\A[A-Za-z0-9-]+\z/', $line->value) !== 1) {
-            throw MalformedLineException::componentNameExpected($line->line);
+        $line = ContentLine::parse($text, $lines->key());
+        $lines->next();
+
+        return $line;
+    }
+
+    private function check(ContentLine $begin, int $depth, int $count): void
+    {
+        if ($begin->name !== 'BEGIN') {
+            throw UnbalancedComponentException::outsideComponent($begin->line, $begin->name);
+        }
+
+        if (preg_match('/\A[A-Za-z0-9-]+\z/', $begin->value) !== 1) {
+            throw MalformedLineException::componentNameExpected($begin->line);
         }
 
         if ($count > $this->limits->maxComponents) {
@@ -116,9 +138,7 @@ final readonly class ComponentParser
         }
 
         if ($depth > $this->limits->maxDepth) {
-            throw NestingTooDeepException::beyond($line->line, $this->limits->maxDepth);
+            throw NestingTooDeepException::beyond($begin->line, $this->limits->maxDepth);
         }
-
-        return $line;
     }
 }

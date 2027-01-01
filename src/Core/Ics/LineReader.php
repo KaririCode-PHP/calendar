@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Calendar\Core\Ics;
 
+use Generator;
 use KaririCode\Calendar\Configuration\CalendarLimits;
 use KaririCode\Calendar\Exception\EmptyStreamException;
 use KaririCode\Calendar\Exception\InvalidEncodingException;
@@ -31,7 +32,7 @@ use KaririCode\Calendar\Exception\StreamTooLargeException;
  *
  * Example:
  *
- *     $lines = (new LineReader($limits))->lines($stream); // [[1, 'BEGIN:VCALENDAR'], …]
+ *     foreach ((new LineReader($limits))->lines($stream) as $number => $text) { … } // 1 => 'BEGIN:VCALENDAR'
  *
  * References: ADR-003; RFC 5545 §3.1, §3.1.4; ASVS 5.0 V2.2.1.
  *
@@ -42,50 +43,49 @@ final readonly class LineReader
     public function __construct(private CalendarLimits $limits) {}
 
     /**
-     * The unfolded lines, each with the number of the physical line it
-     * starts on.
+     * The unfolded lines one by one, each under the number of the physical
+     * line it starts on, without the byte order mark.
      *
-     * @return list<array{int, string}>
+     * @return Generator<int, string, mixed, void>
      */
-    public function lines(string $stream): array
-    {
-        [$lines, $current] = [[], null];
-
-        foreach ($this->physical($stream) as $index => $text) {
-            if ($text === '') {
-                continue;
-            }
-
-            if ($text[0] === ' ' || $text[0] === "\t") {
-                $current ??= throw MalformedLineException::startsFolded($index + 1);
-                $current[1] .= substr($text, 1);
-            } else {
-                if ($current !== null) {
-                    $lines[] = $current;
-                }
-
-                $current = [$index + 1, $text];
-            }
-
-            if (strlen($current[1]) > $this->limits->maxLineBytes) {
-                throw LineTooLongException::beyond($current[0], $this->limits->maxLineBytes);
-            }
-        }
-
-        return $current === null ? $lines : [...$lines, $current];
-    }
-
-    /**
-     * The physical lines of a checked stream, without the byte order mark.
-     *
-     * @return list<string>
-     */
-    private function physical(string $stream): array
+    public function lines(string $stream): Generator
     {
         $this->check($stream);
-        $lines = preg_split('/\r\n|\n|\r/', str_starts_with($stream, "\u{FEFF}") ? substr($stream, 3) : $stream);
+        [$position, $number] = [str_starts_with($stream, "\u{FEFF}") ? 3 : 0, 0];
+        [$text, $start] = [null, 0];
 
-        return $lines === false ? [] : $lines;
+        while ($position < strlen($stream)) {
+            $size = strcspn($stream, "\r\n", $position);
+            $first = $stream[$position];
+            ++$number;
+
+            if ($first === ' ' || $first === "\t") {
+                $text ??= throw MalformedLineException::startsFolded($number);
+                $text .= substr($stream, $position + 1, $size - 1); // in place: a line can have a fold for each byte
+            } elseif ($size > 0) {
+                if ($text !== null) {
+                    yield $start => $text;
+                }
+
+                [$text, $start] = [substr($stream, $position, $size), $number];
+            }
+
+            if ($text !== null && strlen($text) > $this->limits->maxLineBytes) {
+                throw LineTooLongException::beyond($start, $this->limits->maxLineBytes);
+            }
+
+            $position += $size + self::breakAt($stream, $position + $size);
+        }
+
+        if ($text !== null) {
+            yield $start => $text;
+        }
+    }
+
+    /** The bytes of a line break: CRLF is one. */
+    private static function breakAt(string $stream, int $position): int
+    {
+        return substr($stream, $position, 2) === "\r\n" ? 2 : 1;
     }
 
     private function check(string $stream): void
