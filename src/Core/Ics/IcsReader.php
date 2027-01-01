@@ -71,11 +71,16 @@ final readonly class IcsReader
         $budget = new Budget(steps: $this->limits->maxSteps, occurrences: $this->limits->maxOccurrences);
         $reader = new EventReader(new Values(Zones::read($root->children('VTIMEZONE'), $budget)));
         $productId = $root->one('PRODID');
+        $components = $root->children('VEVENT');
+        unset($root);
+        $events = [];
 
-        return new Calendar(
-            events: array_map($reader->read(...), $root->children('VEVENT')),
-            productId: $productId === null ? Calendar::PRODUCT_ID : Values::text($productId),
-        );
+        foreach (array_keys($components) as $index) {
+            $events[] = $reader->read($components[$index]);
+            unset($components[$index]); // its lines are not needed beside its event
+        }
+
+        return new Calendar(events: $events, productId: $productId === null ? Calendar::PRODUCT_ID : Values::text($productId));
     }
 
     private function check(Component $root): void

@@ -23,7 +23,7 @@ use Generator;
  * times produced, or the positions of BYSETPOS that name them.
  * near() starts the walk at the period before a wall time instead of at
  * DTSTART, on the same lattice; a caller counting instances (COUNT) must
- * start at DTSTART.
+ * start at DTSTART. TimeWalk walks the HOURLY, MINUTELY and SECONDLY rules.
  *
  * Preconditions: a wall time within the years 1 to 9999.
  *
@@ -67,12 +67,22 @@ final readonly class Walker
      */
     public function walls(Cursor $cursor, int $startWall, int $endWall, Budget $budget): Generator
     {
+        return $this->plan->frequency < Plan::HOURLY || $this->plan->empty
+            ? $this->periods(cursor: $cursor, startWall: $startWall, endWall: $endWall, budget: $budget)
+            : (new TimeWalk($this->plan, $this->matcher))->walls(cursor: $cursor, startWall: $startWall, endWall: $endWall, budget: $budget);
+    }
+
+    /**
+     * The walk of the frequencies whose periods are days or longer.
+     *
+     * @return Generator<int, int, mixed, void>
+     */
+    private function periods(Cursor $cursor, int $startWall, int $endWall, Budget $budget): Generator
+    {
         $current = $this->plan->empty ? null : $cursor;
 
         while ($current !== null && $this->begins($current) <= $endWall) {
-            [$walls, $filtered] = $this->period($current, $budget);
-
-            foreach ($walls as $wall) {
+            foreach ($this->period($current, $budget) as $wall) {
                 if ($wall > $endWall) {
                     return;
                 }
@@ -82,8 +92,8 @@ final readonly class Walker
                 }
             }
 
-            [$current, $work] = $this->stepper->next($current, $filtered);
-            $budget->spend($work);
+            $current = $this->stepper->next($current);
+            $budget->spend(1);
         }
     }
 
@@ -114,25 +124,23 @@ final readonly class Walker
     }
 
     /**
-     * The times of one period and whether a day was refused. The period
-     * pays before anything is built, for the days looked at and each time
+     * The times of one period. The period pays before anything is built, for the days looked at and each time
      * of each day that passes: a rule can name every second of a year, too
      * many times to hold. With BYSETPOS it pays for the positions instead,
      * because only the times they name are built.
      *
-     * @return array{list<int>, bool}
+     * @return list<int>
      */
     private function period(Cursor $cursor, Budget $budget): array
     {
         [$matched, $looked] = $this->matched($cursor);
-        [$hours, $minutes, $seconds] = $matched === [] ? [[], [], []] : $this->clock($cursor);
+        [$hours, $minutes, $seconds] = [$this->plan->hours, $this->plan->minutes, $this->plan->seconds];
         $each = count($hours) * count($minutes) * count($seconds);
-        $filtered = count($matched) !== $looked;
 
         if ($this->plan->setPositions !== []) {
             $budget->spend($looked + count($this->plan->setPositions));
 
-            return [$this->positions(days: array_values($matched), clock: [$hours, $minutes, $seconds], each: $each), $filtered];
+            return $this->positions(days: array_values($matched), clock: [$hours, $minutes, $seconds], each: $each);
         }
 
         $budget->spend($looked + count($matched) * $each);
@@ -145,7 +153,7 @@ final readonly class Walker
             }
         }
 
-        return [$walls, $filtered];
+        return $walls;
     }
 
     /**
@@ -197,40 +205,6 @@ final readonly class Walker
         }
 
         return array_merge(...$spans);
-    }
-
-    /**
-     * The hours, minutes and seconds the period holds, each ascending.
-     *
-     * @return array{list<int>, list<int>, list<int>}
-     */
-    private function clock(Cursor $cursor): array
-    {
-        $plan = $this->plan;
-
-        if ($plan->frequency < Plan::HOURLY) {
-            return [$plan->hours, $plan->minutes, $plan->seconds];
-        }
-
-        if (!$this->valid($cursor)) {
-            return [[], [], []];
-        }
-
-        return match ($plan->frequency) {
-            Plan::HOURLY => [[$cursor->hour], $plan->minutes, $plan->seconds],
-            Plan::MINUTELY => [[$cursor->hour], [$cursor->minute], $plan->seconds],
-            default => [[$cursor->hour], [$cursor->minute], [$cursor->second]],
-        };
-    }
-
-    /** True when the cursor's time passes the parts at and above the frequency's level. */
-    private function valid(Cursor $cursor): bool
-    {
-        $plan = $this->plan;
-
-        return ($plan->hours === [] || in_array(needle: $cursor->hour, haystack: $plan->hours, strict: true))
-            && ($plan->frequency < Plan::MINUTELY || $plan->minutes === [] || in_array(needle: $cursor->minute, haystack: $plan->minutes, strict: true))
-            && ($plan->frequency < Plan::SECONDLY || $plan->seconds === [] || in_array(needle: $cursor->second, haystack: $plan->seconds, strict: true));
     }
 
     /**

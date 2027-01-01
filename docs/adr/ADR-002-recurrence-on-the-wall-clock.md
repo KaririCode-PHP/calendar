@@ -59,6 +59,14 @@ satisfies, and a naive expansion loops for as long as the rule allows.
   within 2.x is an exception to Specification 4.11.0 §32.3, made for
   security.
 
+## Amendment — hours, minutes and seconds as whole numbers (3.0.0, 2027-01-01)
+
+`TimeWalk` walks the HOURLY, MINUTELY and SECONDLY rules on one integer, the hours,
+minutes or seconds since 1970. The day parts are asked once a day, and an hour or a
+minute that the rule leaves out is crossed at once. The steps are counted as before,
+each costs a half to a tenth of the time, and 40,000 random rules gave the same times
+as the cursor that it replaces. `maxSteps` is 500 000 by default (ADR-003).
+
 ## Consequences
 
 - Every example of RFC 5545 §3.8.5.3 — 42 rules, counting those the RFC

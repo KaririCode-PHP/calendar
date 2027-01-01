@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Calendar\Core\Ics;
 
 use KaririCode\Calendar\Core\Recurrence\Budget;
+use KaririCode\Calendar\Exception\InvalidPropertyValueException;
 use KaririCode\Calendar\Exception\InvalidValueException;
 use KaririCode\Calendar\ValueObject\TimeZone;
 
@@ -41,7 +42,7 @@ final class Zones
     private array $cache = [];
 
     /**
-     * @param array<string, Component> $definitions VTIMEZONE by TZID
+     * @param array<string, non-empty-list<Component>> $definitions VTIMEZONE by TZID
      */
     private function __construct(
         private readonly array $definitions,
@@ -56,7 +57,7 @@ final class Zones
         $definitions = [];
 
         foreach ($timezones as $timezone) {
-            $definitions[Values::text($timezone->required('TZID'))] = $timezone;
+            $definitions[Values::text($timezone->required('TZID'))][] = $timezone;
         }
 
         return new self(definitions: $definitions, budget: $budget);
@@ -72,9 +73,20 @@ final class Zones
         try {
             return TimeZone::named($tzid);
         } catch (InvalidValueException $unknown) {
-            $definition = $this->definitions[$tzid] ?? throw $unknown;
-
-            return ZoneReader::read(tzid: $tzid, timezone: $definition, budget: $this->budget);
+            return $this->defined($tzid, $this->definitions[$tzid] ?? throw $unknown);
         }
+    }
+
+    /**
+     * The zone that a stream defines. It may repeat the definition, and two
+     * that differ would leave open at what time the events are.
+     *
+     * @param non-empty-list<Component> $definitions
+     */
+    private function defined(string $tzid, array $definitions): TimeZone
+    {
+        $zones = array_map(fn(Component $definition): TimeZone => ZoneReader::read(tzid: $tzid, timezone: $definition, budget: $this->budget), $definitions);
+
+        return array_all($zones, static fn(TimeZone $zone): bool => $zone->equals($zones[0])) ? $zones[0] : throw InvalidPropertyValueException::timeZoneDefinedTwice();
     }
 }

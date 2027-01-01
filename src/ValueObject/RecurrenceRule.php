@@ -123,13 +123,14 @@ final readonly class RecurrenceRule
      * RECUR text with FREQ first, as RFC 5545 asks for compatibility. An
      * UNTIL with a zone is written in UTC; given the zone of DTSTART, a
      * floating UNTIL is read on it and written in UTC as well, the form
-     * RFC 5545 requires when DTSTART has a zone.
+     * RFC 5545 requires when DTSTART has a zone. When DTSTART is a date,
+     * UNTIL is written as the date it has on its own zone (§3.3.10).
      */
-    public function format(?TimeZone $startZone = null): string
+    public function format(?TimeZone $startZone = null, bool $startIsDate = false): string
     {
         $parts = ['FREQ=' . $this->frequency->value];
         $parts[] = $this->count === null ? null : 'COUNT=' . $this->count;
-        $parts[] = $this->until === null ? null : 'UNTIL=' . self::untilText($this->until, $startZone);
+        $parts[] = $this->until === null ? null : 'UNTIL=' . ($startIsDate ? Moment::onDay($this->until->day())->format() : self::untilText($this->until, $startZone));
         $parts[] = $this->interval === 1 ? null : 'INTERVAL=' . $this->interval;
         $parts[] = self::listText('BYSECOND', $this->bySecond);
         $parts[] = self::listText('BYMINUTE', $this->byMinute);

@@ -63,10 +63,4 @@ final readonly class Cursor
     {
         return new self(year: $this->year, month: $this->month, day: $day, hour: $this->hour, minute: $this->minute, second: $this->second);
     }
-
-    /** Another day and hour, minute and second. */
-    public function moved(int $day, int $hour, int $minute, int $second): self
-    {
-        return new self(year: $this->year, month: $this->month, day: $day, hour: $hour, minute: $minute, second: $second);
-    }
 }

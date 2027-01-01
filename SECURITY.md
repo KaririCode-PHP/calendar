@@ -61,14 +61,14 @@ package defends these things:
 | Bytes that are not UTF-8, NUL bytes, control characters | refused (CAL_4902, CAL_4903) |
 | A rule that expands without end: `FREQ=SECONDLY` over years, a rule no day satisfies, an interval no hour reaches | every expansion walks within `maxSteps` and returns at most `maxOccurrences`, across all the events of a call (CAL_4921) |
 | A VTIMEZONE built to walk forever | its rules walk on the same budget, from 1900 to 2199 at most (CAL_4921) |
-| A value read two ways — a date read as a time, an unknown zone read as UTC, an excluded date ignored | refused rather than guessed: VALUE must agree with the text, a TZID must be known or defined, a property that may appear once appears once (CAL_4908–CAL_4910, CAL_4941) |
+| A value read two ways — a date read as a time, an unknown zone read as UTC, an excluded date ignored | refused rather than guessed: VALUE must agree with the text, a TZID must be known or defined, and in one way only, a property that may appear once appears once (CAL_4908–CAL_4910, CAL_4941) |
 | Text that breaks the stream when written back: new lines, separators, control characters, bytes that are not UTF-8 | escaped as TEXT, quoted as parameters, control characters dropped, lines folded without splitting a character; text that is not UTF-8 refused when the event, the calendar or the zone is built (CAL_4941, CAL_4942) |
 
 What remains: the limits count bytes, components and steps, not memory or
-seconds. Within the defaults, one stream can need several hundred megabytes and
-one call can run for about half a minute, and when the memory runs out, PHP ends
-the process without an exception. The README gives values for files of strangers
-([Resource limits](README.md#resource-limits)). Writing has no limits.
+seconds. Within the defaults, one stream can need about 60 MB and one call can run
+for some seconds; when the memory runs out, PHP ends the process without an
+exception ([Resource limits](README.md#resource-limits)). Writing has no limits
+unless `IcsWriter` is given some.
 
 Since 2.2.0 `maxSteps` counts more of the work of a rule, so it can refuse a
 calendar that 2.1.1 accepted ([Compatibility](README.md#compatibility)).

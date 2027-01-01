@@ -20,7 +20,7 @@ final class CalendarLimitsTest extends TestCase
     {
         $limits = new CalendarLimits();
 
-        self::assertSame([4_194_304, 262_144, 20_000, 8, 10_000, 2_000_000], [$limits->maxBytes, $limits->maxLineBytes, $limits->maxComponents, $limits->maxDepth, $limits->maxOccurrences, $limits->maxSteps]);
+        self::assertSame([1_048_576, 262_144, 20_000, 8, 10_000, 500_000], [$limits->maxBytes, $limits->maxLineBytes, $limits->maxComponents, $limits->maxDepth, $limits->maxOccurrences, $limits->maxSteps]);
     }
 
     #[Test]

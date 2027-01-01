@@ -129,6 +129,14 @@ final class InvalidPropertyValueException extends ProtocolException implements S
         return $failure;
     }
 
+    public static function timeZoneDefinedTwice(): self
+    {
+        $failure = new self('The value of "TZID" is not valid: two VTIMEZONE components define the same one in two different ways.');
+        $failure->property = 'TZID';
+
+        return $failure;
+    }
+
     public static function unknownStatus(): self
     {
         $failure = new self('The value of "STATUS" is not valid: a VEVENT is TENTATIVE, CONFIRMED or CANCELLED.');

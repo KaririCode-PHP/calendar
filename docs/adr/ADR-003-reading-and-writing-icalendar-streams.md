@@ -46,6 +46,22 @@ deep nesting, thousands of components.
   grouped by form and zone; text is escaped and lines fold at 75 octets
   without splitting a UTF-8 character; lines end in CRLF.
 
+## Amendment — line by line, lower defaults and a bounded writer (3.0.0, 2027-01-01)
+
+- The reader takes the content lines one by one and keeps only the components and
+  properties that the package reads. The others are checked as before. An ordinary
+  export takes five times its size instead of twenty, and the worst stream found 50
+  times instead of 170. With several faults in one stream, the first in the order of
+  the text is the one reported.
+- `maxBytes` is 1 MiB instead of 4, and `maxSteps` 500 000 instead of 2 000 000, so
+  that a stream of a stranger fits in PHP's default `memory_limit` and ends in
+  seconds. It refuses calendars that 2.x read, so it came with a major version.
+- `IcsWriter` takes `CalendarLimits` and stops at `maxBytes` and `maxLineBytes`. It has
+  none by default: what an application exports is its own. The service provider
+  therefore gives its limits to the reader and not to the writer.
+- UNTIL is written as a date when DTSTART is one (RFC 5545 §3.3.10). Written in UTC,
+  a late time west of UTC gave one more day to whoever read it.
+
 ## Consequences
 
 - A stream that is read is read entirely or not at all; nothing of a

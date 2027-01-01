@@ -162,6 +162,12 @@ final readonly class TimeZone
         return $this->kind >= self::KIND_FIXED;
     }
 
+    /** True for a zone that only a stream or the caller defines: PHP knows nothing of it. */
+    public function isDefined(): bool
+    {
+        return $this->kind === self::KIND_DEFINED;
+    }
+
     public function equals(self $other): bool
     {
         return $this->kind === $other->kind && $this->id === $other->id && $this->offset === $other->offset && $this->transitions === $other->transitions;
@@ -186,15 +192,15 @@ final readonly class TimeZone
     /** The instant of a wall time: the first of two in an overlap, null inside a gap. */
     public function instant(int $wall): ?int
     {
-        $valid = [];
+        [$before, $after] = [$this->offsetAt($wall - self::DAY), $this->offsetAt($wall + self::DAY)];
 
-        foreach ([$wall - $this->offsetAt($wall - self::DAY), $wall - $this->offsetAt($wall + self::DAY)] as $candidate) {
-            if ($this->wall($candidate) === $wall) {
-                $valid[] = $candidate;
+        foreach ($before === $after ? [$before] : [max($before, $after), min($before, $after)] as $offset) { // the greater offset gives the earlier instant
+            if ($this->offsetAt($wall - $offset) === $offset) {
+                return $wall - $offset;
             }
         }
 
-        return $valid === [] ? null : min($valid);
+        return null;
     }
 
     /** As instant(), with a wall time inside a gap read on the offset before it (RFC 5545 §3.3.5). */
